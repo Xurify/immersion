@@ -10,9 +10,20 @@ test.each([
   ["ЛЮКС ПРОТИ БЮДЖЕТУ! Знайшли косметику, яка не гірша за Dior, Rhode і Chanel", "uk"],
   ["Тебе внушили неправду об отношениях", "ru"],
   ["Silvia Ilves ja poeg Stefan panevad teineteist proovile noorte slängis ja vanakooli väljendites", "et"],
-  ["How to cook pasta at home in ten minutes", "en"],
 ])("%s is detected as %s", (title, lang) => {
   expect(detectTextLang(title, undefined, GOALS)).toBe(lang);
+});
+
+test.each([
+  "How to cook pasta at home in ten minutes",
+  "Web Developer Jobs + Selling Websites + Freelancing",
+  "Hvorfor jeg flyttet til Oslo",
+])("%s gives no guess when its language is not a goal", (title) => {
+  expect(detectTextLang(title, undefined, GOALS)).toBeNull();
+});
+
+test("English is detected when it is a goal", () => {
+  expect(detectTextLang("How to cook pasta at home in ten minutes", undefined, [...GOALS, "en"])).toBe("en");
 });
 
 test("a title with too few letters gives no language", () => {
