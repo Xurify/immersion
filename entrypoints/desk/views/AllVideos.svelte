@@ -1,14 +1,25 @@
 <script lang="ts">
+  import { langColor } from "../../../lib/colors.svelte";
   import { data } from "../../../lib/data.svelte";
   import { hoursClock, uid } from "../../../lib/format";
+  import { englishName } from "../../../lib/languages";
   import { send } from "../../../lib/messages";
   import { load, save } from "../../../lib/storage";
   import type { OpenVideo, ReadingItem, Session } from "../../../lib/types";
+  import LangName from "../../../ui/LangName.svelte";
   import SetLanguagePopover from "../components/SetLanguagePopover.svelte";
   import LanguageColumn from "../components/videos/LanguageColumn.svelte";
   import MixBar from "../components/videos/MixBar.svelte";
   import { mixOf } from "../components/videos/mix";
   import ReadingRow from "../components/videos/ReadingRow.svelte";
+  import SelectControl from "../components/videos/SelectControl.svelte";
+  import {
+    groupVideosByLanguage,
+    selectionState,
+    setGroupSelection,
+    toggleRangeSelection,
+    toggleVideoSelection,
+  } from "../components/videos/selection";
   import SelectionBar from "../components/videos/SelectionBar.svelte";
   import SessionRow from "../components/videos/SessionRow.svelte";
   import SortControl from "../components/videos/SortControl.svelte";
@@ -25,12 +36,6 @@
   } from "../components/videos/sort";
 
   type Source = "open" | "saved" | "reading";
-  interface Group {
-    lang: string | null;
-    videos: OpenVideo[];
-    seconds: number;
-    loading: number;
-  }
   interface LangTarget {
     videoId: string;
     channel: string;
@@ -38,57 +43,53 @@
     anchor: HTMLElement;
   }
 
+  const UNKNOWN_LANG_KEY = "unknown";
+  const langKey = (lang: string | null): string => lang ?? UNKNOWN_LANG_KEY;
+
   const initialSort = loadVideoSort();
   let source = $state<Source>("open");
   let query = $state("");
+  let langFilter = $state<string | null>(null);
   let sortKey = $state<VideoSortKey>(initialSort.key);
   let sortDir = $state<SortDirection>(initialSort.direction);
   let grouped = $state(loadVideoGrouped());
   let searchEl = $state<HTMLInputElement>();
   let selected = $state(new Set<number>());
+  let lastSelectedTabId = $state<number | null>(null);
   let reading = $state<ReadingItem[] | null>(null);
   let problem = $state("");
   let langTarget = $state<LangTarget | null>(null);
 
   const tabs = $derived(data.tabs);
+  const goalLangs = $derived(Object.keys(data.goals));
   const needle = $derived(query.trim().toLowerCase());
   const matches = (...fields: string[]) => !needle || fields.some((field) => field.toLowerCase().includes(needle));
 
-  const visible = $derived(tabs.filter((video) => matches(video.title, video.channel)));
+  const allLangGroups = $derived(groupVideosByLanguage(tabs, goalLangs));
+  const activeLangFilter = $derived(
+    langFilter !== null && allLangGroups.some((group) => langKey(group.lang) === langFilter) ? langFilter : null,
+  );
+
+  const queryMatched = $derived(tabs.filter((video) => matches(video.title, video.channel)));
+  const queryLangGroups = $derived(groupVideosByLanguage(queryMatched, goalLangs));
+  const visible = $derived(
+    activeLangFilter === null
+      ? queryMatched
+      : queryMatched.filter((video) => langKey(video.lang) === activeLangFilter),
+  );
   const sortedVisible = $derived(sortVideos(visible, sortKey, sortDir));
   const loadingCount = $derived(tabs.filter((video) => video.duration <= 0).length);
   const knownCount = $derived(tabs.length - loadingCount);
   const totalSeconds = $derived(tabs.reduce((sum, video) => sum + (video.duration > 0 ? video.remaining : 0), 0));
   const longest = $derived(tabs.reduce((max, video) => Math.max(max, video.duration), 1));
   const mix = $derived(mixOf(tabs.map((video) => ({ lang: video.lang, seconds: video.remaining }))));
-  const goalLangs = $derived(Object.keys(data.goals));
 
-  // Goal languages first in goal order, then the rest by time, with unknown language last.
-  const groups = $derived.by(() => {
-    const byLang = new Map<string | null, OpenVideo[]>();
-    for (const video of visible) byLang.set(video.lang, [...(byLang.get(video.lang) ?? []), video]);
-    const goalOrder = Object.keys(data.goals);
-    const rank = (group: Group) => (group.lang === null ? 2 : goalOrder.includes(group.lang) ? 0 : 1);
-    return [...byLang]
-      .map(
-        ([lang, videos]): Group => ({
-          lang,
-          videos: sortVideos(videos, sortKey, sortDir),
-          seconds: videos.reduce((sum, video) => sum + (video.duration > 0 ? video.remaining : 0), 0),
-          loading: videos.filter((video) => video.duration <= 0).length,
-        }),
-      )
-      .sort(
-        (a, b) =>
-          rank(a) - rank(b) ||
-          (rank(a) === 0 ? goalOrder.indexOf(a.lang ?? "") - goalOrder.indexOf(b.lang ?? "") : b.seconds - a.seconds),
-      );
-  });
+  const groups = $derived(groupVideosByLanguage(sortedVisible, goalLangs));
   // Two or more groups flow in a 2-column bento grid; large groups (>6) or odd-last span full width.
   const useGrid = $derived(groups.length >= 2);
 
   const screen = $derived(grouped ? groups.flatMap((group) => group.videos) : sortedVisible);
-  // Selection survives a search: hidden picks still count, in on-screen order.
+  // Selection survives a search or language filter: hidden picks still count, in on-screen order.
   const picked = $derived.by(() => {
     const rank = new Map(screen.map((video, index): [number, number] => [video.tabId, index]));
     return tabs
@@ -96,6 +97,14 @@
       .sort((a, b) => (rank.get(a.tabId) ?? 1e9) - (rank.get(b.tabId) ?? 1e9));
   });
   const pickedSeconds = $derived(picked.reduce((sum, video) => sum + video.remaining, 0));
+
+  const activeFilterLabel = $derived(
+    activeLangFilter === null
+      ? ""
+      : activeLangFilter === UNKNOWN_LANG_KEY
+        ? "unknown language"
+        : englishName(activeLangFilter),
+  );
 
   const savedSessions = $derived(
     [...data.sessions]
@@ -138,11 +147,21 @@
     saveVideoGrouped(grouped);
   }
 
-  function toggle(video: OpenVideo) {
-    const next = new Set(selected);
-    if (next.has(video.tabId)) next.delete(video.tabId);
-    else next.add(video.tabId);
-    selected = next;
+  function toggle(video: OpenVideo, shiftKey = false) {
+    selected = shiftKey
+      ? toggleRangeSelection(selected, screen, lastSelectedTabId, video.tabId)
+      : toggleVideoSelection(selected, video.tabId);
+    lastSelectedTabId = video.tabId;
+  }
+
+  function selectVideos(videos: readonly OpenVideo[], select: boolean) {
+    selected = setGroupSelection(selected, videos, select);
+    lastSelectedTabId = null;
+  }
+
+  function clearSelection() {
+    selected = new Set();
+    lastSelectedTabId = null;
   }
 
   function focus(video: OpenVideo) {
@@ -159,7 +178,7 @@
 
   async function closePicked() {
     const ok = await call(send("tabs:close", { tabIds: picked.map((video) => video.tabId) }));
-    if (ok) selected = new Set();
+    if (ok) clearSelection();
   }
 
   async function saveSession(name: string) {
@@ -177,7 +196,7 @@
       })),
     };
     const ok = await call(load("sessions").then((sessions) => save("sessions", [session, ...sessions])));
-    if (ok) selected = new Set();
+    if (ok) clearSelection();
   }
 
   function openSession(session: Session) {
@@ -204,7 +223,7 @@
       event.preventDefault();
       searchEl?.focus();
     } else if (event.key === "Escape" && picked.length) {
-      selected = new Set();
+      clearSelection();
     }
   }
 </script>
@@ -245,6 +264,15 @@
           </div>
           {#if source === "open" && tabs.length}
             <SortControl {sortKey} {sortDir} onkey={setSortKey} ondirection={toggleSortDirection} />
+            <SelectControl
+              {selected}
+              visibleVideos={sortedVisible}
+              languageGroups={queryLangGroups}
+              {goalLangs}
+              selectedCount={picked.length}
+              onselectvideos={selectVideos}
+              onclear={clearSelection}
+            />
             <button
               type="button"
               class="group-toggle"
@@ -288,6 +316,40 @@
 
       {#if source === "open" && tabs.length}
         <MixBar parts={mix} height={10} />
+
+        {#if allLangGroups.length >= 2}
+          <div class="lang-filter" role="group" aria-label="Filter by language">
+            <button
+              type="button"
+              class="pill"
+              aria-pressed={activeLangFilter === null}
+              onclick={() => (langFilter = null)}
+            >
+              <span>All</span>
+              <span class="count">{queryMatched.length}</span>
+            </button>
+            {#each allLangGroups as group (group.lang ?? UNKNOWN_LANG_KEY)}
+              {@const key = langKey(group.lang)}
+              {@const matching = queryLangGroups.find((entry) => langKey(entry.lang) === key)}
+              {@const matchCount = matching?.videos.length ?? 0}
+              {@const groupSelected = matching ? selectionState(selected, matching.videos).count : 0}
+              <button
+                type="button"
+                class="pill"
+                aria-pressed={activeLangFilter === key}
+                onclick={() => (langFilter = activeLangFilter === key ? null : key)}
+              >
+                <i class="dot" style:background={langColor(group.lang)} aria-hidden="true"></i>
+                {#if group.lang}
+                  <LangName lang={group.lang} />
+                {:else}
+                  <span>Unknown</span>
+                {/if}
+                <span class="count">{groupSelected > 0 ? `${groupSelected}/${matchCount}` : matchCount}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
       {/if}
     </header>
 
@@ -301,11 +363,22 @@
           <h2>No videos open</h2>
           <p>Open a video on YouTube or Rutube in a language you are learning and it appears here, sorted by language.</p>
         </div>
-      {:else if !groups.length}
-        <p class="empty dim">No open videos match “{query}”.</p>
+      {:else if !visible.length}
+        <p class="empty dim">
+          {#if needle && activeLangFilter !== null}
+            No open videos match “{query}” in {activeFilterLabel}.
+          {:else if needle}
+            No open videos match “{query}”.
+          {:else}
+            No open videos in {activeFilterLabel}.
+          {/if}
+          {#if activeLangFilter !== null}
+            <button type="button" class="reset-filter" onclick={() => (langFilter = null)}>Show all languages</button>
+          {/if}
+        </p>
       {:else if grouped}
         <div class:columns={useGrid} class:stack={!useGrid}>
-          {#each groups as group, index (group.lang ?? "unknown")}
+          {#each groups as group, index (group.lang ?? UNKNOWN_LANG_KEY)}
             {@const isOddLast = useGrid && groups.length % 2 === 1 && index === groups.length - 1}
             <LanguageColumn
               lang={group.lang}
@@ -316,6 +389,7 @@
               {longest}
               {selected}
               ontoggle={toggle}
+              onselectgroup={(select) => selectVideos(group.videos, select)}
               onfocus={focus}
               onsetlang={setLanguage}
             />
@@ -328,7 +402,7 @@
               {video}
               selected={selected.has(video.tabId)}
               {longest}
-              ontoggle={() => toggle(video)}
+              ontoggle={(shiftKey) => toggle(video, shiftKey)}
               onfocus={() => focus(video)}
               onsetlang={(anchor) => setLanguage(video, anchor)}
             />
@@ -375,7 +449,14 @@
     {/if}
 
     {#if source === "open" && picked.length}
-      <SelectionBar count={picked.length} seconds={pickedSeconds} onsave={saveSession} onclose={closePicked} onstart={startPicked} />
+      <SelectionBar
+        count={picked.length}
+        seconds={pickedSeconds}
+        onsave={saveSession}
+        onclear={clearSelection}
+        onclose={closePicked}
+        onstart={startPicked}
+      />
     {/if}
   {/if}
 </section>
@@ -510,6 +591,36 @@
     font-size: 11px;
     font-weight: 700;
     pointer-events: none;
+  }
+
+  .lang-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .lang-filter .pill {
+    min-height: 1.9rem;
+    padding: 0 0.75rem;
+    background: var(--raised);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .lang-filter .pill :global(.native) {
+    font-size: 15px;
+  }
+
+  .reset-filter {
+    margin-left: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .columns {
