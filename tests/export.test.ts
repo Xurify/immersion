@@ -12,6 +12,13 @@ test("Anki export is tab-separated with a link to the moment", () => {
   const lines = tsv.trim().split("\n");
   expect(lines[0]).toBe("#separator:tab");
   expect(lines[3]).toBe('To je "dobrý" nápad.\tThat\'s a good idea.\tVaříme s Petrem (1:15)\thttps://www.youtube.com/watch?v=abc&t=75s');
+
+  const rutubeTsv = ankiTsv([
+    { ...sentence("Привет", "Hi"), lang: "ru", videoId: "rutube:b27f0f03bdf3655b44fa9d7a9aa4344b", videoTitle: "Влог", start: 45 },
+  ]);
+  expect(rutubeTsv.trim().split("\n")[3]).toBe(
+    "Привет\tHi\tВлог (0:45)\thttps://rutube.ru/video/b27f0f03bdf3655b44fa9d7a9aa4344b/?t=45s",
+  );
 });
 
 test("Clozemaster export quotes fields and skips sentences without a translation", () => {

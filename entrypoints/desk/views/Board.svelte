@@ -39,7 +39,7 @@
 
   const COLUMN_KEYS: Partial<Record<string, Column>> = { n: "next", l: "later", d: "done", i: "inbox" };
   const HINT: Record<LaneKey, string> = {
-    inbox: "Open YouTube videos and saved ones land here.",
+    inbox: "Open videos and saved ones land here.",
     next: "Drag videos here, or use Fill to goals.",
     playing: "Drop a video here to play, or start Up next.",
     done: "Videos you finish today show up here.",

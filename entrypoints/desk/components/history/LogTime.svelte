@@ -53,7 +53,7 @@
 
 <form class="surface log" onsubmit={submit} aria-labelledby="log-title">
   <header class="head">
-    <h2 id="log-title">Log listening off YouTube</h2>
+    <h2 id="log-title">Log listening offline</h2>
     <button type="button" class="close" aria-label="Close" onclick={onclose}>×</button>
   </header>
 

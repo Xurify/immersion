@@ -1,3 +1,4 @@
+import { videoUrl } from "./format";
 import type { Sentence } from "./types";
 
 /** Fields can't hold the separators; line breaks and tabs become spaces. */
@@ -20,7 +21,7 @@ export function ankiTsv(sentences: Sentence[]): string {
         flat(sentence.text),
         flat(sentence.translation),
         flat(`${sentence.videoTitle} (${stamp(sentence.start)})`),
-        `https://www.youtube.com/watch?v=${sentence.videoId}&t=${Math.floor(sentence.start)}s`,
+        videoUrl(sentence.videoId, Math.floor(sentence.start)),
       ].join("\t"),
     );
   }

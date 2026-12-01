@@ -133,7 +133,7 @@
     <div class="empty-state">
       <h2>No listening logged yet</h2>
       <p>
-        Time counts while a YouTube video plays in a language. Each goal language gets its own panel here. Set a daily goal for each one in Settings.
+        Time counts while a video plays on YouTube or Rutube in a language. Each goal language gets its own panel here. Set a daily goal for each one in Settings.
       </p>
     </div>
   {:else}

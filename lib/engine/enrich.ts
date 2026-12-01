@@ -1,7 +1,9 @@
+import { platformOf } from "../format";
 import { load } from "../storage";
 import type { VideoMeta } from "../types";
 import { metaFromPlayerResponse, type PlayerResponse } from "./player";
-import { withTextLang } from "./textLang";
+import { fetchRutubeDetails } from "./rutube";
+import { withRutubeTextLang, withTextLang } from "./textLang";
 import { playerResponseFromHtml } from "./watchPage";
 
 const CONCURRENCY = 3;
@@ -97,11 +99,18 @@ export function createEnrich(write: (metas: VideoMeta[]) => Promise<void>) {
     const count = (attempts.get(target.videoId) ?? 0) + 1;
     attempts.set(target.videoId, count);
     try {
-      const response = await lookup(target);
-      const meta = response && metaFromPlayerResponse(response);
-      if (!response || !meta) throw new Error("No player response");
       const goals = Object.keys(await load("goals"));
-      found.push(withTextLang(meta, response.videoDetails?.shortDescription, goals));
+      let enriched: VideoMeta | null = null;
+      if (platformOf(target.videoId) === "rutube") {
+        const details = await fetchRutubeDetails(target.videoId);
+        if (details) enriched = withRutubeTextLang(details.meta, details.description, goals);
+      } else {
+        const response = await lookup(target);
+        const meta = response && metaFromPlayerResponse(response);
+        if (response && meta) enriched = withTextLang(meta, response.videoDetails?.shortDescription, goals);
+      }
+      if (!enriched) throw new Error("No player response");
+      found.push(enriched);
       attempts.set(target.videoId, MAX_ATTEMPTS);
     } catch {
       if (count < MAX_ATTEMPTS) {

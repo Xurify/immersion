@@ -49,19 +49,65 @@ export function endsAt(seconds: number, now: number = Date.now()): string {
   return new Date(now + seconds * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+export type Platform = "youtube" | "rutube";
+
+const RUTUBE_PREFIX = "rutube:";
+
+export function platformOf(id: string): Platform {
+  return id.startsWith(RUTUBE_PREFIX) ? "rutube" : "youtube";
+}
+
+export function rawId(id: string): string {
+  return id.startsWith(RUTUBE_PREFIX) ? id.slice(RUTUBE_PREFIX.length) : id;
+}
+
+export function rutubeVideoId(raw: string): string {
+  return raw.startsWith(RUTUBE_PREFIX) ? raw : `${RUTUBE_PREFIX}${raw}`;
+}
+
+export function rutubeChannelId(raw: string | number): string {
+  const text = String(raw);
+  return text.startsWith(RUTUBE_PREFIX) ? text : `${RUTUBE_PREFIX}${text}`;
+}
+
 export function videoIdOf(url: string): string | null {
   try {
-    const u = new URL(url);
-    if (!/(^|\.)youtube\.com$/.test(u.hostname)) return null;
-    if (u.pathname === "/watch") return u.searchParams.get("v");
-    const short = u.pathname.match(/^\/shorts\/([\w-]{6,})/);
-    return short?.[1] ?? null;
+    const parsed = new URL(url);
+    if (/(^|\.)youtube\.com$/.test(parsed.hostname)) {
+      if (parsed.pathname === "/watch") return parsed.searchParams.get("v");
+      const short = parsed.pathname.match(/^\/shorts\/([\w-]{6,})/);
+      return short?.[1] ?? null;
+    }
+    if (/(^|\.)rutube\.ru$/.test(parsed.hostname)) {
+      const match = parsed.pathname.match(/^\/(?:video(?:\/private)?|shorts|live\/video|play\/embed)\/([a-f0-9]{32})(?:\/|$)/i);
+      return match?.[1] ? rutubeVideoId(match[1].toLowerCase()) : null;
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
+export function videoUrl(videoId: string, start?: number): string {
+  const seconds = start !== undefined && Number.isFinite(start) ? Math.floor(start) : 0;
+  if (platformOf(videoId) === "rutube") {
+    const base = `https://rutube.ru/video/${rawId(videoId)}/`;
+    return seconds > 0 ? `${base}?t=${seconds}s` : base;
+  }
+  return `https://www.youtube.com/watch?v=${videoId}${seconds > 0 ? `&t=${seconds}s` : ""}`;
+}
+
+export function channelUrl(channelId: string): string {
+  if (platformOf(channelId) === "rutube") {
+    return `https://rutube.ru/channel/${rawId(channelId)}/videos/`;
+  }
+  return `https://www.youtube.com/channel/${channelId}/videos`;
+}
+
 export function thumbnail(videoId: string): string {
+  if (platformOf(videoId) === "rutube") {
+    return `https://rutube.ru/api/video/${rawId(videoId)}/thumbnail/?redirect=1`;
+  }
   return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
 }
 

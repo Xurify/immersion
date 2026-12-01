@@ -40,6 +40,12 @@ test("done stamps a time and old done cards are pruned", () => {
 test("resume URL backs up a few seconds", () => {
   expect(resumeUrl(card("x", { position: 100 }))).toBe("https://www.youtube.com/watch?v=x&t=97s");
   expect(resumeUrl(card("x", { position: 5 }))).toBe("https://www.youtube.com/watch?v=x");
+  expect(resumeUrl(card("rutube:b27f0f03bdf3655b44fa9d7a9aa4344b", { position: 100 }))).toBe(
+    "https://rutube.ru/video/b27f0f03bdf3655b44fa9d7a9aa4344b/?t=97s",
+  );
+  expect(resumeUrl(card("rutube:b27f0f03bdf3655b44fa9d7a9aa4344b", { position: 5 }))).toBe(
+    "https://rutube.ru/video/b27f0f03bdf3655b44fa9d7a9aa4344b/",
+  );
 });
 
 function tab(tabId: number, videoId: string, extra: Partial<OpenVideo> = {}): OpenVideo {

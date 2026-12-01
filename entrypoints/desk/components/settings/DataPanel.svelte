@@ -186,7 +186,7 @@
   <div class="block">
     <h4>Export sentences</h4>
     {#if sentenceLangs.length === 0}
-      <p class="sub">Sentences saved on YouTube with S can be exported here for Anki or Clozemaster.</p>
+      <p class="sub">Sentences saved on YouTube or Rutube with S can be exported here for Anki or Clozemaster.</p>
     {:else}
       <p class="sub">
         One language per file. Anki exports sentence, translation, source, and timestamp link. Clozemaster exports sentence and translation.

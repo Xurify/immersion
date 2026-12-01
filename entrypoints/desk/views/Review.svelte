@@ -102,7 +102,7 @@
   {:else if data.sentences.length === 0}
     <div class="empty">
       <h2>No sentences saved yet</h2>
-      <p>On YouTube, turn on captions and press S when you hear a sentence worth keeping.</p>
+      <p>On YouTube or Rutube, turn on captions and press S when you hear a sentence worth keeping.</p>
     </div>
   {:else if current}
     <div class="head">

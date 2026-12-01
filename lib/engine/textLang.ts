@@ -37,3 +37,18 @@ export function withTextLang(meta: VideoMeta, description: string | undefined, g
   const detectedLang = detectTextLang(meta.title, description, goals);
   return detectedLang ? { ...meta, detectedLang, langSource: "text" } : meta;
 }
+
+/**
+ * Guesses language from title/description on Rutube, allowing a Russian top match
+ * when `eld` scores Russian and Bulgarian/Serbian closely on short Cyrillic titles.
+ */
+export function withRutubeTextLang(meta: VideoMeta, description: string | undefined, goals: Lang[]): VideoMeta {
+  const strict = withTextLang(meta, description, goals);
+  if (strict.detectedLang || !goals.includes("ru")) return strict;
+  const sample = `${meta.title} ${description?.slice(0, DESCRIPTION_CHARS) ?? ""}`.trim();
+  if ((sample.match(/\p{L}/gu) ?? []).length < MIN_LETTERS) return strict;
+  if (eld.detect(sample).language === "ru") {
+    return { ...meta, detectedLang: "ru", langSource: "text" };
+  }
+  return strict;
+}

@@ -15,17 +15,25 @@ function state(overrides: Partial<TabsState> = {}): TabsState {
   return { meta, live: {}, overrides: noOverrides, ...overrides };
 }
 
-test("keeps only YouTube watch and Shorts tabs, ordered by window then tab index", () => {
+test("keeps only YouTube and Rutube video/Shorts tabs, ordered by window then tab index", () => {
+  const rutubeId = "b27f0f03bdf3655b44fa9d7a9aa4344b";
   const tabs: TabInfo[] = [
     { id: 4, windowId: 2, index: 0, url: `${WATCH}bbbbbbbbbbb`, title: "x" },
     { id: 1, windowId: 1, index: 2, url: `${WATCH}aaaaaaaaaaa`, title: "x" },
     { id: 2, windowId: 1, index: 0, url: "https://example.com/", title: "Not video" },
     { id: 3, windowId: 1, index: 1, url: "https://www.youtube.com/shorts/cccccccccccc", title: "Short (1) - YouTube" },
+    { id: 5, windowId: 2, index: 1, url: `https://rutube.ru/video/${rutubeId}/?t=30`, title: "Путешествие - смотреть видео онлайн от «Автор»" },
+    { id: 6, windowId: 2, index: 2, url: `https://rutube.ru/shorts/${rutubeId}/`, title: "Короткое" },
   ];
   const videos = buildOpenVideos(tabs, state());
-  expect(videos.map((video) => video.tabId)).toEqual([3, 1, 4]);
+  expect(videos.map((video) => video.tabId)).toEqual([3, 1, 4, 5, 6]);
   expect(videos[0]?.isShort).toBe(true);
   expect(videos[1]?.isShort).toBe(false);
+  expect(videos[3]?.videoId).toBe(`rutube:${rutubeId}`);
+  expect(videos[3]?.title).toBe("Путешествие");
+  expect(videos[3]?.position).toBe(30);
+  expect(videos[3]?.isShort).toBe(false);
+  expect(videos[4]?.isShort).toBe(true);
 });
 
 test("joins meta, live playback and the video override", () => {
