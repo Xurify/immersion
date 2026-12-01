@@ -1,4 +1,4 @@
-import { dateKey } from "./format";
+import { dateKey, videoUrl } from "./format";
 import type { Lang, OpenVideo, SavedVideo } from "./types";
 
 /**
@@ -93,7 +93,7 @@ export function pruneDone(board: Board, now: number = Date.now()): Board {
 
 export function cardFromTab(video: OpenVideo, now: number = Date.now()): Card {
   return {
-    url: `https://www.youtube.com/watch?v=${video.videoId}`,
+    url: videoUrl(video.videoId),
     videoId: video.videoId,
     title: video.title,
     channel: video.channel,
@@ -111,7 +111,7 @@ export function remaining(card: Pick<Card, "duration" | "position">): number {
 /** URL that resumes the card a few seconds before where it was left. */
 export function resumeUrl(card: Card): string {
   const at = Math.floor(card.position) > 10 && remaining(card) > 15 ? Math.floor(card.position) - 3 : 0;
-  return `https://www.youtube.com/watch?v=${card.videoId}${at ? `&t=${at}s` : ""}`;
+  return videoUrl(card.videoId, at);
 }
 
 /** A card shaped for lib/plan.ts, which plans over OpenVideo. */

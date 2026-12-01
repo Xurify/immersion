@@ -1,14 +1,15 @@
 import type { Browser } from "wxt/browser";
 import { grade } from "../lib/review";
-import { dateKey, uid, videoIdOf } from "../lib/format";
+import { dateKey, platformOf, uid, videoIdOf, videoUrl } from "../lib/format";
 import { load, loadSession, save, saveSession } from "../lib/storage";
 import type { Requests, RequestKey } from "../lib/messages";
 import { cardFromTab, move, pruneDone, remove, resumeUrl, setPosition, stashKeepTabIds, upsert, type Board, type Card } from "../lib/board";
 import { listenedSeconds } from "../lib/engine/listening";
 import { createEnrich, needsMeta } from "../lib/engine/enrich";
-import { injectIntoYouTubeTabs } from "../lib/engine/inject";
-import { mergeMeta } from "../lib/engine/player";
-import { withTextLang } from "../lib/engine/textLang";
+import { injectIntoVideoTabs } from "../lib/engine/inject";
+import { mergeMeta, metaFromPlayerResponse } from "../lib/engine/player";
+import { fetchRutubeDetails } from "../lib/engine/rutube";
+import { withRutubeTextLang, withTextLang } from "../lib/engine/textLang";
 import { flushPending, focusTab, forgetTab, runInTab, type TabCommand } from "../lib/engine/play";
 import { serial } from "../lib/engine/serial";
 import { advanceSession, dropFromSession, startSession } from "../lib/engine/session";
@@ -18,8 +19,7 @@ import type { OpenVideo, ReadingItem, VideoMeta } from "../lib/types";
 import { assignGoalColors, baseColor } from "../lib/languages";
 import { goalsForToday, withManual } from "../lib/stats";
 import { progressToday } from "../lib/plan";
-import { feedUrl, newUploads, parseFeed } from "../lib/engine/feeds";
-import { metaFromPlayerResponse } from "../lib/engine/player";
+import { feedUrl, newUploads, parseChannelFeed } from "../lib/engine/feeds";
 import { playerResponseFromHtml } from "../lib/engine/watchPage";
 
 type Sender = Browser.runtime.MessageSender;
@@ -140,8 +140,8 @@ async function checkFeeds(only?: string): Promise<number> {
     if (!follow) continue;
     let entries;
     try {
-      const xml = await fetch(feedUrl(channelId), { credentials: "include" }).then((response) => response.text());
-      entries = parseFeed(xml);
+      const body = await fetch(feedUrl(channelId), { credentials: "include" }).then((response) => response.text());
+      entries = parseChannelFeed(channelId, body);
     } catch {
       continue;
     }
@@ -155,7 +155,7 @@ async function checkFeeds(only?: string): Promise<number> {
         next = upsert(
           next,
           {
-            url: `https://www.youtube.com/watch?v=${upload.videoId}`,
+            url: videoUrl(upload.videoId),
             videoId: upload.videoId,
             title: upload.title,
             channel: follow.name,
@@ -258,7 +258,7 @@ const handlers: { [K in RequestKey]: Handler<K> } = {
   "tabs:list": async () => {
     if (!injected) {
       injected = true;
-      void injectIntoYouTubeTabs(false);
+      void injectIntoVideoTabs(false);
     }
     const videos = await openVideos();
     void missingDetails(videos).then((targets) => enrich.enqueue(targets));
@@ -269,9 +269,15 @@ const handlers: { [K in RequestKey]: Handler<K> } = {
     const metas = await load("meta");
     let meta = metas[videoId];
     if (!meta?.channelId) {
-      // Details stored before channel ids were kept: read the watch page once.
-      const html = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`, { credentials: "include" }).then((response) => response.text());
-      const fresh = metaFromPlayerResponse(playerResponseFromHtml(html));
+      let fresh: VideoMeta | null = null;
+      if (platformOf(videoId) === "rutube") {
+        const [goals, details] = await Promise.all([load("goals"), fetchRutubeDetails(videoId)]);
+        fresh = details ? withRutubeTextLang(details.meta, details.description, Object.keys(goals)) : null;
+      } else {
+        // Details stored before channel ids were kept: read the watch page once.
+        const html = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`, { credentials: "include" }).then((response) => response.text());
+        fresh = metaFromPlayerResponse(playerResponseFromHtml(html));
+      }
       if (fresh) {
         meta = mergeMeta(meta, fresh);
         await saveFound([fresh]);
@@ -341,7 +347,7 @@ const handlers: { [K in RequestKey]: Handler<K> } = {
     const open = (await browser.tabs.query({})).find((tab) => tab.id !== undefined && videoIdOf(tab.url ?? "") === sentence.videoId);
     if (open?.id !== undefined) return runInTab(open.id, command);
     const tab = await browser.tabs.create({
-      url: `https://www.youtube.com/watch?v=${sentence.videoId}&t=${Math.floor(sentence.start)}s`,
+      url: videoUrl(sentence.videoId, sentence.start),
       active: true,
     });
     if (tab.id !== undefined) await runInTab(tab.id, command);
@@ -452,7 +458,7 @@ const handlers: { [K in RequestKey]: Handler<K> } = {
         board = upsert(
           board,
           {
-            url: `https://www.youtube.com/watch?v=${item.videoId}`,
+            url: videoUrl(item.videoId),
             videoId: item.videoId,
             title: item.title,
             channel,
@@ -473,7 +479,12 @@ const handlers: { [K in RequestKey]: Handler<K> } = {
   "yt:meta": (meta, sender) =>
     serial(async () => {
       const [metas, goals] = await Promise.all([load("meta"), load("goals")]);
-      metas[meta.videoId] = mergeMeta(metas[meta.videoId], withTextLang(meta, undefined, Object.keys(goals)));
+      const goalLangs = Object.keys(goals);
+      const enriched =
+        platformOf(meta.videoId) === "rutube"
+          ? withRutubeTextLang(meta, undefined, goalLangs)
+          : withTextLang(meta, undefined, goalLangs);
+      metas[meta.videoId] = mergeMeta(metas[meta.videoId], enriched);
       await save("meta", metas);
 
       const board = await load("board");
@@ -571,7 +582,7 @@ const handlers: { [K in RequestKey]: Handler<K> } = {
 
 export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(() => {
-    void injectIntoYouTubeTabs(true);
+    void injectIntoVideoTabs(true);
   });
 
   void browser.alarms.get(FEED_ALARM).then((alarm) => {
@@ -581,7 +592,7 @@ export default defineBackground(() => {
     if (alarm.name === FEED_ALARM) void checkFeeds();
   });
   browser.runtime.onStartup.addListener(() => {
-    void injectIntoYouTubeTabs(false);
+    void injectIntoVideoTabs(false);
   });
 
   browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {

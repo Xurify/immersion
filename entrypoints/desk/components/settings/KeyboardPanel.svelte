@@ -34,7 +34,7 @@
       ],
     },
     {
-      title: "YouTube",
+      title: "YouTube & Rutube",
       items: [{ keys: ["S"], text: "Save the caption you are currently hearing." }],
     },
   ];

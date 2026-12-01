@@ -1,4 +1,6 @@
-/** One upload from a channel's public feed: https://www.youtube.com/feeds/videos.xml?channel_id=… */
+import { platformOf, rawId, rutubeVideoId } from "../format";
+
+/** One upload from a channel's public feed: YouTube Atom XML or Rutube person videos API. */
 export interface FeedEntry {
   videoId: string;
   title: string;
@@ -35,7 +37,38 @@ export function parseFeed(xml: string): FeedEntry[] {
   return entries.sort((a, b) => b.published - a.published);
 }
 
+function parseRutubeTimestamp(value: string | undefined): number {
+  if (!value) return 0;
+  // Rutube returns naive Moscow-time ISO strings without an offset.
+  const hasZone = /Z$|[+-]\d{2}:?\d{2}$/i.test(value);
+  return Date.parse(hasZone ? value : `${value}+03:00`) || 0;
+}
+
+/** Uploads in a Rutube channel JSON response, newest first. */
+export function parseRutubeFeed(jsonText: string): FeedEntry[] {
+  const parsed = JSON.parse(jsonText) as {
+    results?: { id?: string; title?: string; publication_ts?: string; created_ts?: string }[];
+  };
+  const entries: FeedEntry[] = [];
+  for (const item of parsed.results ?? []) {
+    if (!item.id) continue;
+    entries.push({
+      videoId: rutubeVideoId(item.id.toLowerCase()),
+      title: (item.title ?? "").trim(),
+      published: parseRutubeTimestamp(item.publication_ts ?? item.created_ts),
+    });
+  }
+  return entries.sort((a, b) => b.published - a.published);
+}
+
+export function parseChannelFeed(channelId: string, body: string): FeedEntry[] {
+  return platformOf(channelId) === "rutube" ? parseRutubeFeed(body) : parseFeed(body);
+}
+
 export function feedUrl(channelId: string): string {
+  if (platformOf(channelId) === "rutube") {
+    return `https://rutube.ru/api/video/person/${encodeURIComponent(rawId(channelId))}/?page=1&limit=15`;
+  }
   return `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
 }
 

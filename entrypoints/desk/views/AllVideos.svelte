@@ -298,8 +298,8 @@
     {#if source === "open"}
       {#if !tabs.length}
         <div class="empty-state">
-          <h2>No YouTube videos open</h2>
-          <p>Open a video in a language you are learning and it appears here, sorted by language.</p>
+          <h2>No videos open</h2>
+          <p>Open a video on YouTube or Rutube in a language you are learning and it appears here, sorted by language.</p>
         </div>
       {:else if !groups.length}
         <p class="empty dim">No open videos match “{query}”.</p>

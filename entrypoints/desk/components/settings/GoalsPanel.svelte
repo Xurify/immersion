@@ -100,7 +100,7 @@
 <div class="panel">
   <h3>Goals</h3>
   <p class="intro">
-    Set how many minutes to listen in each language per day or per week. Time counts automatically on YouTube plus anything logged by hand in History.
+    Set how many minutes to listen in each language per day or per week. Time counts automatically on YouTube and Rutube plus anything logged by hand in History.
   </p>
 
   {#if goalRows.length === 0}

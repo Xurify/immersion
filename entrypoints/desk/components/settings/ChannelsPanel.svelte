@@ -1,5 +1,6 @@
 <script lang="ts">
   import { data } from "../../../../lib/data.svelte";
+  import { channelUrl } from "../../../../lib/format";
   import { send } from "../../../../lib/messages";
   import { langColor } from "../../../../lib/colors.svelte";
   import LangName from "../../../../ui/LangName.svelte";
@@ -70,7 +71,7 @@
               {checked(follow.checkedAt)}
             </span>
           </span>
-          <a class="open" href="https://www.youtube.com/channel/{follow.channelId}/videos" target="_blank" rel="noreferrer">Open ↗</a>
+          <a class="open" href={channelUrl(follow.channelId)} target="_blank" rel="noreferrer">Open ↗</a>
           <button type="button" class="unfollow" onclick={() => handleUnfollow(follow.channelId)}>Unfollow</button>
         </li>
       {/each}

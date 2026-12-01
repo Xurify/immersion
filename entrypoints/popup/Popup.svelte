@@ -412,7 +412,7 @@
           <p class="hint">
             {reading
               ? "A session can start once your open tabs finish loading."
-              : "Open YouTube videos in your goal languages to build a session."}
+              : "Open videos on YouTube or Rutube in your goal languages to build a session."}
           </p>
         {/if}
       {:else}
