@@ -29,6 +29,7 @@ export const SORT_OPTIONS: readonly VideoSortOption[] = [
 ];
 
 const STORAGE_KEY = "videosSort";
+const GROUPED_STORAGE_KEY = "videosGrouped";
 
 function findOption(key: VideoSortKey): VideoSortOption {
   return SORT_OPTIONS.find((option) => option.id === key) ?? DEFAULT_OPTION;
@@ -62,6 +63,23 @@ export function loadVideoSort(): { key: VideoSortKey; direction: SortDirection }
 export function saveVideoSort(key: VideoSortKey, direction: SortDirection): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ key, direction }));
+  } catch {
+    // Storage blocked: the choice still applies for this session.
+  }
+}
+
+export function loadVideoGrouped(): boolean {
+  try {
+    const raw = localStorage.getItem(GROUPED_STORAGE_KEY);
+    return raw === null ? true : raw === "true";
+  } catch {
+    return true;
+  }
+}
+
+export function saveVideoGrouped(grouped: boolean): void {
+  try {
+    localStorage.setItem(GROUPED_STORAGE_KEY, String(grouped));
   } catch {
     // Storage blocked: the choice still applies for this session.
   }
