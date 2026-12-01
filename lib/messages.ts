@@ -1,5 +1,6 @@
 import type { Column } from "./board";
-import type { Grade, OpenVideo, ReadingItem, Sentence, VideoMeta } from "./types";
+import type { SaveableTabSummary } from "./engine/savedSessions";
+import type { Grade, OpenVideo, ReadingItem, Sentence, Session, VideoMeta } from "./types";
 
 /**
  * Every message the background answers: request payload and response.
@@ -8,12 +9,15 @@ import type { Grade, OpenVideo, ReadingItem, Sentence, VideoMeta } from "./types
 export interface Requests {
   /** All open YouTube watch/shorts tabs, in window then tab order. */
   "tabs:list": { req: {}; res: OpenVideo[] };
+  "tabs:saveable-summary": { req: {}; res: SaveableTabSummary };
   "tabs:focus": { req: { tabId: number }; res: void };
   "tabs:close": { req: { tabIds: number[] }; res: void };
   /** Focus the first tab and play the list in order, advancing when each video ends. */
   "session:start": { req: { tabIds: number[] }; res: void };
   "session:stop": { req: {}; res: void };
-  /** Open a saved session's videos in a new window. */
+  /** Save all open web tabs (videos and other pages) as a named session, optionally closing them. */
+  "session:save-all": { req: { name: string; closeTabs: boolean }; res: Session };
+  /** Open a saved session's tabs in a new window. */
   "session:open": { req: { sessionId: string }; res: void };
   "reading:list": { req: {}; res: ReadingItem[] };
   "reading:remove": { req: { url: string }; res: void };

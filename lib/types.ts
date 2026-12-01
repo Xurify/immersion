@@ -59,6 +59,12 @@ export interface Sentence {
 
 export type Grade = "again" | "hard" | "good";
 
+export interface SavedTab {
+  url: string;
+  title: string;
+  videoId?: string;
+}
+
 export interface SavedVideo {
   url: string;
   videoId: string;
@@ -73,6 +79,8 @@ export interface Session {
   name: string;
   savedAt: number;
   videos: SavedVideo[];
+  /** All saved tabs in window/tab order when the session includes general browser tabs. */
+  tabs?: SavedTab[];
 }
 
 export interface ReadingItem {

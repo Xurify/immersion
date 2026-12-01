@@ -13,6 +13,7 @@ import { withRutubeTextLang, withTextLang } from "../lib/engine/textLang";
 import { flushPending, focusTab, forgetTab, runInTab, type TabCommand } from "../lib/engine/play";
 import { serial } from "../lib/engine/serial";
 import { advanceSession, dropFromSession, startSession } from "../lib/engine/session";
+import { buildSessionFromTabs, summarizeSaveableTabs } from "../lib/engine/savedSessions";
 import { backToNext, fillCard, finishCard, placeCard, refreshCard, startCard, stashTargets, type Playing } from "../lib/engine/cards";
 import { buildOpenVideos, resolveLang } from "../lib/engine/tabs";
 import type { OpenVideo, ReadingItem, VideoMeta } from "../lib/types";
@@ -265,6 +266,8 @@ const handlers: { [K in RequestKey]: Handler<K> } = {
     return videos;
   },
 
+  "tabs:saveable-summary": async () => summarizeSaveableTabs(await browser.tabs.query({})),
+
   "channels:follow": async ({ videoId }) => {
     const metas = await load("meta");
     let meta = metas[videoId];
@@ -330,10 +333,34 @@ const handlers: { [K in RequestKey]: Handler<K> } = {
 
   "session:stop": () => serial(() => saveSession("active", null)),
 
+  "session:save-all": ({ name, closeTabs }) =>
+    serial(async () => {
+      const [tabs, meta, overrides, existing] = await Promise.all([
+        browser.tabs.query({}),
+        load("meta"),
+        load("overrides"),
+        load("sessions"),
+      ]);
+      const { session, tabIds } = buildSessionFromTabs(
+        tabs,
+        { meta, overrides },
+        { id: uid(), name, savedAt: Date.now() },
+      );
+      if (tabIds.length === 0) throw new Error("No open web tabs to save.");
+      await save("sessions", [session, ...existing]);
+      if (closeTabs) {
+        await browser.tabs.remove(tabIds);
+        await dropFromSession(tabIds);
+      }
+      return session;
+    }),
+
   "session:open": async ({ sessionId }) => {
     const session = (await load("sessions")).find((item) => item.id === sessionId);
     if (!session) throw new Error("Session not found");
-    await browser.windows.create({ url: session.videos.map((video) => video.url) });
+    const urls = (session.tabs ?? session.videos).map((item) => item.url);
+    if (urls.length === 0) throw new Error("Session has no tabs");
+    await browser.windows.create({ url: urls });
   },
 
   "reading:list": () => unreadVideos(),
