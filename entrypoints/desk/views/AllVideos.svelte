@@ -11,6 +11,18 @@
   import ReadingRow from "../components/videos/ReadingRow.svelte";
   import SelectionBar from "../components/videos/SelectionBar.svelte";
   import SessionRow from "../components/videos/SessionRow.svelte";
+  import SortControl from "../components/videos/SortControl.svelte";
+  import VideoRow from "../components/videos/VideoRow.svelte";
+  import {
+    defaultDirectionFor,
+    loadVideoGrouped,
+    loadVideoSort,
+    saveVideoGrouped,
+    saveVideoSort,
+    sortVideos,
+    type SortDirection,
+    type VideoSortKey,
+  } from "../components/videos/sort";
 
   type Source = "open" | "saved" | "reading";
   interface Group {
@@ -26,8 +38,12 @@
     anchor: HTMLElement;
   }
 
+  const initialSort = loadVideoSort();
   let source = $state<Source>("open");
   let query = $state("");
+  let sortKey = $state<VideoSortKey>(initialSort.key);
+  let sortDir = $state<SortDirection>(initialSort.direction);
+  let grouped = $state(loadVideoGrouped());
   let searchEl = $state<HTMLInputElement>();
   let selected = $state(new Set<number>());
   let reading = $state<ReadingItem[] | null>(null);
@@ -39,6 +55,7 @@
   const matches = (...fields: string[]) => !needle || fields.some((field) => field.toLowerCase().includes(needle));
 
   const visible = $derived(tabs.filter((video) => matches(video.title, video.channel)));
+  const sortedVisible = $derived(sortVideos(visible, sortKey, sortDir));
   const loadingCount = $derived(tabs.filter((video) => video.duration <= 0).length);
   const knownCount = $derived(tabs.length - loadingCount);
   const totalSeconds = $derived(tabs.reduce((sum, video) => sum + (video.duration > 0 ? video.remaining : 0), 0));
@@ -56,7 +73,7 @@
       .map(
         ([lang, videos]): Group => ({
           lang,
-          videos,
+          videos: sortVideos(videos, sortKey, sortDir),
           seconds: videos.reduce((sum, video) => sum + (video.duration > 0 ? video.remaining : 0), 0),
           loading: videos.filter((video) => video.duration <= 0).length,
         }),
@@ -70,7 +87,7 @@
   // Two or more groups flow in a 2-column bento grid; large groups (>6) or odd-last span full width.
   const useGrid = $derived(groups.length >= 2);
 
-  const screen = $derived(groups.flatMap((group) => group.videos));
+  const screen = $derived(grouped ? groups.flatMap((group) => group.videos) : sortedVisible);
   // Selection survives a search: hidden picks still count, in on-screen order.
   const picked = $derived.by(() => {
     const rank = new Map(screen.map((video, index): [number, number] => [video.tabId, index]));
@@ -103,6 +120,22 @@
     if (next === "reading" && reading === null) {
       void call(send("reading:list", {}).then((items) => (reading = items)));
     }
+  }
+
+  function setSortKey(next: VideoSortKey) {
+    sortKey = next;
+    sortDir = defaultDirectionFor(next);
+    saveVideoSort(sortKey, sortDir);
+  }
+
+  function toggleSortDirection() {
+    sortDir = sortDir === "asc" ? "desc" : "asc";
+    saveVideoSort(sortKey, sortDir);
+  }
+
+  function toggleGrouped() {
+    grouped = !grouped;
+    saveVideoGrouped(grouped);
   }
 
   function toggle(video: OpenVideo) {
@@ -210,6 +243,28 @@
               {#if reading}<span class="count">{reading.length}</span>{/if}
             </button>
           </div>
+          {#if source === "open" && tabs.length}
+            <SortControl {sortKey} {sortDir} onkey={setSortKey} ondirection={toggleSortDirection} />
+            <button
+              type="button"
+              class="group-toggle"
+              aria-pressed={grouped}
+              onclick={toggleGrouped}
+              title={grouped ? "Show all videos in one list" : "Group videos by language"}
+            >
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path
+                  d="M2.5 4h5M5 2.5V4M3.5 4c0 2.3 1.4 4 3 4.8M6.5 4c-.5 1.7-1.5 3.2-3.2 4.3M9 13l2.2-5.5L13.5 13M9.8 11.2h2.9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>By language</span>
+            </button>
+          {/if}
           <div class="search-wrap">
             <svg class="search-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -248,7 +303,7 @@
         </div>
       {:else if !groups.length}
         <p class="empty dim">No open videos match “{query}”.</p>
-      {:else}
+      {:else if grouped}
         <div class:columns={useGrid} class:stack={!useGrid}>
           {#each groups as group, index (group.lang ?? "unknown")}
             {@const isOddLast = useGrid && groups.length % 2 === 1 && index === groups.length - 1}
@@ -266,6 +321,19 @@
             />
           {/each}
         </div>
+      {:else}
+        <ul class="flat-list">
+          {#each sortedVisible as video (video.tabId)}
+            <VideoRow
+              {video}
+              selected={selected.has(video.tabId)}
+              {longest}
+              ontoggle={() => toggle(video)}
+              onfocus={() => focus(video)}
+              onsetlang={(anchor) => setLanguage(video, anchor)}
+            />
+          {/each}
+        </ul>
       {/if}
     {:else if source === "saved"}
       {#if !data.sessions.length}
@@ -377,6 +445,33 @@
     gap: 10px;
   }
 
+  .group-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 2.375rem;
+    padding: 0 12px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    background: var(--raised);
+    color: var(--dim);
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .group-toggle:hover {
+    border-color: color-mix(in srgb, var(--ink) 28%, var(--line));
+    color: var(--ink);
+  }
+
+  .group-toggle[aria-pressed="true"] {
+    border-color: color-mix(in srgb, var(--ink) 28%, var(--line));
+    background: var(--soft);
+    color: var(--ink);
+  }
+
   .search-wrap {
     position: relative;
     display: flex;
@@ -436,6 +531,15 @@
     gap: 16px;
   }
 
+  .flat-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .rows {
     margin: 0;
     padding: 0;
@@ -459,6 +563,7 @@
   }
 
   @media (max-width: 520px) {
+    .search-wrap,
     .search {
       width: 100%;
     }
