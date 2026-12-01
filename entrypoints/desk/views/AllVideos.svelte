@@ -253,10 +253,14 @@
               title={grouped ? "Show all videos in one list" : "Group videos by language"}
             >
               <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4" />
-                <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4" />
-                <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4" />
-                <rect x="9" y="9" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4" />
+                <path
+                  d="M2.5 4h5M5 2.5V4M3.5 4c0 2.3 1.4 4 3 4.8M6.5 4c-.5 1.7-1.5 3.2-3.2 4.3M9 13l2.2-5.5L13.5 13M9.8 11.2h2.9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
               </svg>
               <span>By language</span>
             </button>
