@@ -11,6 +11,16 @@
   import ReadingRow from "../components/videos/ReadingRow.svelte";
   import SelectionBar from "../components/videos/SelectionBar.svelte";
   import SessionRow from "../components/videos/SessionRow.svelte";
+  import {
+    SORT_OPTIONS,
+    defaultDirectionFor,
+    loadVideoSort,
+    saveVideoSort,
+    sortDirectionText,
+    sortVideos,
+    type SortDirection,
+    type VideoSortKey,
+  } from "../components/videos/sort";
 
   type Source = "open" | "saved" | "reading";
   interface Group {
@@ -26,8 +36,11 @@
     anchor: HTMLElement;
   }
 
+  const initialSort = loadVideoSort();
   let source = $state<Source>("open");
   let query = $state("");
+  let sortKey = $state<VideoSortKey>(initialSort.key);
+  let sortDir = $state<SortDirection>(initialSort.direction);
   let searchEl = $state<HTMLInputElement>();
   let selected = $state(new Set<number>());
   let reading = $state<ReadingItem[] | null>(null);
@@ -37,6 +50,7 @@
   const tabs = $derived(data.tabs);
   const needle = $derived(query.trim().toLowerCase());
   const matches = (...fields: string[]) => !needle || fields.some((field) => field.toLowerCase().includes(needle));
+  const sortDirectionLabel = $derived(sortDirectionText(sortKey, sortDir));
 
   const visible = $derived(tabs.filter((video) => matches(video.title, video.channel)));
   const loadingCount = $derived(tabs.filter((video) => video.duration <= 0).length);
@@ -56,7 +70,7 @@
       .map(
         ([lang, videos]): Group => ({
           lang,
-          videos,
+          videos: sortVideos(videos, sortKey, sortDir),
           seconds: videos.reduce((sum, video) => sum + (video.duration > 0 ? video.remaining : 0), 0),
           loading: videos.filter((video) => video.duration <= 0).length,
         }),
@@ -103,6 +117,17 @@
     if (next === "reading" && reading === null) {
       void call(send("reading:list", {}).then((items) => (reading = items)));
     }
+  }
+
+  function setSortKey(next: VideoSortKey) {
+    sortKey = next;
+    sortDir = defaultDirectionFor(next);
+    saveVideoSort(sortKey, sortDir);
+  }
+
+  function toggleSortDirection() {
+    sortDir = sortDir === "asc" ? "desc" : "asc";
+    saveVideoSort(sortKey, sortDir);
   }
 
   function toggle(video: OpenVideo) {
@@ -210,6 +235,58 @@
               {#if reading}<span class="count">{reading.length}</span>{/if}
             </button>
           </div>
+          {#if source === "open" && tabs.length}
+            <div class="sort-wrap">
+              <div class="sort-select-wrap">
+                <svg class="sort-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+                <select
+                  class="sort-select"
+                  value={sortKey}
+                  onchange={(event) => setSortKey(event.currentTarget.value as VideoSortKey)}
+                  aria-label="Sort videos by"
+                >
+                  {#each SORT_OPTIONS as option (option.id)}
+                    <option value={option.id}>{option.label}</option>
+                  {/each}
+                </select>
+                <svg class="sort-chevron" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+                  <path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <button
+                type="button"
+                class="sort-dir"
+                onclick={toggleSortDirection}
+                aria-label="Sort order: {sortDirectionLabel}. Reverse"
+                title="Reverse sort order"
+              >
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                  {#if sortDir === "asc"}
+                    <path
+                      d="M4 3v10M4 13l-2-2M4 13l2-2M8.5 4.5h2.5M8.5 8h4.5M8.5 11.5h6"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  {:else}
+                    <path
+                      d="M4 3v10M4 13l-2-2M4 13l2-2M8.5 4.5h6M8.5 8h4.5M8.5 11.5h2.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  {/if}
+                </svg>
+                <span>{sortDirectionLabel}</span>
+              </button>
+            </div>
+          {/if}
           <div class="search-wrap">
             <svg class="search-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -377,6 +454,83 @@
     gap: 10px;
   }
 
+  .sort-wrap {
+    display: inline-flex;
+    align-items: stretch;
+    min-height: 2.375rem;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    background: var(--raised);
+  }
+
+  .sort-select-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .sort-icon {
+    position: absolute;
+    inset-inline-start: 11px;
+    color: var(--dim);
+    pointer-events: none;
+  }
+
+  .sort-select {
+    appearance: none;
+    min-height: calc(2.375rem - 3px);
+    padding-inline: 31px 24px;
+    border: 0;
+    border-start-start-radius: 8.5px;
+    border-end-start-radius: 8.5px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .sort-select:hover {
+    background: var(--soft);
+  }
+
+  .sort-select option {
+    background: var(--raised);
+    color: var(--ink);
+  }
+
+  .sort-chevron {
+    position: absolute;
+    inset-inline-end: 8px;
+    color: var(--dim);
+    pointer-events: none;
+  }
+
+  .sort-dir {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: calc(2.375rem - 3px);
+    padding: 0 10px;
+    border: 0;
+    border-inline-start: 1px solid var(--line);
+    border-start-end-radius: 8.5px;
+    border-end-end-radius: 8.5px;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .sort-dir:hover {
+    background: var(--soft);
+    color: var(--ink);
+  }
+
   .search-wrap {
     position: relative;
     display: flex;
@@ -459,6 +613,18 @@
   }
 
   @media (max-width: 520px) {
+    .sort-wrap {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .sort-select-wrap,
+    .sort-select {
+      flex: 1;
+      width: 100%;
+    }
+
+    .search-wrap,
     .search {
       width: 100%;
     }
