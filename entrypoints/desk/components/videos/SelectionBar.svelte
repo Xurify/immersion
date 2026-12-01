@@ -5,12 +5,14 @@
     count,
     seconds,
     onsave,
+    onclear,
     onclose,
     onstart,
   }: {
     count: number;
     seconds: number;
     onsave: (name: string) => Promise<void>;
+    onclear: () => void;
     onclose: () => void;
     onstart: () => void;
   } = $props();
@@ -58,6 +60,7 @@
     </form>
   {:else}
     <span class="count">{count} selected · {duration(seconds)}</span>
+    <button class="btn ghost small" type="button" onclick={onclear} title="Clear selection (Esc)">Clear</button>
     <button class="btn ghost small" type="button" onclick={() => (naming = true)}>Save</button>
     <button class="btn ghost small" type="button" onclick={onclose}>Close tabs</button>
     <button class="btn inverse small" type="button" onclick={onstart}>Start →</button>

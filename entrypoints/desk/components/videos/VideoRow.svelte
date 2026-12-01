@@ -16,7 +16,7 @@
     selected: boolean;
     /** Longest open video, so every length bar shares one scale. */
     longest: number;
-    ontoggle: () => void;
+    ontoggle: (shiftKey: boolean) => void;
     onfocus: () => void;
     onsetlang: (anchor: HTMLElement) => void;
   } = $props();
@@ -28,8 +28,8 @@
 </script>
 
 <li class="card" class:selected style:--c={colour}>
-  <label class="check">
-    <input type="checkbox" checked={selected} onchange={() => ontoggle()} aria-label="Select {video.title}" />
+  <label class="check" title="Click to select, Shift+click for a range">
+    <input type="checkbox" checked={selected} onclick={(event) => ontoggle(event.shiftKey)} aria-label="Select {video.title}" />
   </label>
 
   <button class="open" type="button" onclick={() => onfocus()} title="Show this tab">
