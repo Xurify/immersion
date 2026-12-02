@@ -5,7 +5,7 @@
   import { englishName } from "../../../lib/languages";
   import { send } from "../../../lib/messages";
   import { load, save } from "../../../lib/storage";
-  import type { SaveableTabSummary } from "../../../lib/engine/savedSessions";
+  import { defaultSessionName, type SaveableTabSummary } from "../../../lib/engine/savedSessions";
   import type { OpenVideo, ReadingItem, Session } from "../../../lib/types";
   import LangName from "../../../ui/LangName.svelte";
   import SetLanguagePopover from "../components/SetLanguagePopover.svelte";
@@ -215,7 +215,7 @@
   async function saveSession(name: string, closeTabs: boolean) {
     const session: Session = {
       id: uid(),
-      name: name || `Session, ${new Date().toLocaleDateString([], { day: "numeric", month: "short" })}`,
+      name: name || defaultSessionName(),
       savedAt: Date.now(),
       videos: picked.map((video) => ({
         url: video.url,
@@ -461,7 +461,7 @@
             bind:this={saveAllInput}
             bind:value={saveAllName}
             class="input save-all-input"
-            placeholder="Name this session"
+            placeholder={defaultSessionName()}
             aria-label="Session name"
             onkeydown={(event) => {
               if (event.key === "Escape") cancelSaveAll();

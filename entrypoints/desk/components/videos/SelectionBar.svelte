@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { defaultSessionName } from "../../../../lib/engine/savedSessions";
   import { duration } from "../../../../lib/format";
 
   let {
@@ -53,7 +54,7 @@
         bind:this={input}
         bind:value={name}
         class="name-input"
-        placeholder="Name this session"
+        placeholder={defaultSessionName()}
         aria-label="Session name"
         {onkeydown}
       />
