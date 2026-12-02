@@ -15,7 +15,7 @@ export function isSaveableTabUrl(url: string | undefined): url is string {
 }
 
 export function defaultSessionName(now: number = Date.now()): string {
-  return dateKey(now);
+  return `Untitled (${dateKey(now)})`;
 }
 
 export interface SaveableTabSummary {
