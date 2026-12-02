@@ -59,7 +59,12 @@
   const otherCount = $derived(Math.max(0, totalCount - videoCount));
   const seconds = $derived(session.videos.reduce((sum, video) => sum + video.duration, 0));
   const parts = $derived(mixOf(session.videos.map((video) => ({ lang: video.lang, seconds: video.duration }))));
-  const saved = $derived(new Date(session.savedAt).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }));
+  const saved = $derived.by(() => {
+    const date = new Date(session.savedAt);
+    const day = date.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+    const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return `${day} · ${time}`;
+  });
 
   const summaryText = $derived.by(() => {
     const items: string[] = [`Saved ${saved}`];

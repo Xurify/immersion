@@ -78,13 +78,15 @@ describe("buildSessionFromTabs", () => {
     const tabs: TabInfo[] = [
       { id: 5, windowId: 1, index: 0, url: "https://example.com/article", title: "" },
     ];
+    const savedAt = new Date(2026, 11, 1, 19, 20, 0).getTime();
     const { session } = buildSessionFromTabs(
       tabs,
       { meta: {}, overrides: emptyOverrides },
-      { id: "s2", name: "   ", savedAt: new Date(2026, 11, 1, 12, 0, 0).getTime() },
+      { id: "s2", name: "   ", savedAt },
     );
 
-    expect(session.name.startsWith("Session, ")).toBe(true);
+    expect(session.name).toContain("·");
+    expect(session.name).not.toContain("Session,");
     expect(session.tabs).toEqual([{ url: "https://example.com/article", title: "https://example.com/article" }]);
     expect(session.videos).toEqual([]);
   });

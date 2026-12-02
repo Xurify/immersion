@@ -15,7 +15,10 @@ export function isSaveableTabUrl(url: string | undefined): url is string {
 }
 
 export function defaultSessionName(now: number = Date.now()): string {
-  return `Session, ${new Date(now).toLocaleDateString([], { day: "numeric", month: "short" })}`;
+  const date = new Date(now);
+  const day = date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return `${day} · ${time}`;
 }
 
 export interface SaveableTabSummary {
