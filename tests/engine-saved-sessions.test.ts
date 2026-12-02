@@ -85,7 +85,7 @@ describe("buildSessionFromTabs", () => {
       { id: "s2", name: "   ", savedAt },
     );
 
-    expect(session.name).toBe("2026-12-01 19:20");
+    expect(session.name).toBe("2026-12-01");
     expect(session.tabs).toEqual([{ url: "https://example.com/article", title: "https://example.com/article" }]);
     expect(session.videos).toEqual([]);
   });
