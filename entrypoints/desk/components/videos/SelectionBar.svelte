@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { defaultSessionName } from "../../../../lib/engine/savedSessions";
   import { duration } from "../../../../lib/format";
 
   let {
@@ -11,7 +12,7 @@
   }: {
     count: number;
     seconds: number;
-    onsave: (name: string) => Promise<void>;
+    onsave: (name: string, closeTabs: boolean) => Promise<void>;
     onclear: () => void;
     onclose: () => void;
     onstart: () => void;
@@ -19,6 +20,7 @@
 
   let naming = $state(false);
   let name = $state("");
+  let closeAfterSave = $state(false);
   let busy = $state(false);
   let input = $state<HTMLInputElement>();
 
@@ -29,12 +31,13 @@
   function cancel() {
     naming = false;
     name = "";
+    closeAfterSave = false;
   }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     busy = true;
-    await onsave(name.trim());
+    await onsave(name.trim(), closeAfterSave);
     busy = false;
     cancel();
   }
@@ -51,11 +54,17 @@
         bind:this={input}
         bind:value={name}
         class="name-input"
-        placeholder="Name this session"
+        placeholder={defaultSessionName()}
         aria-label="Session name"
         {onkeydown}
       />
-      <button class="btn inverse small" type="submit" disabled={busy}>Save session</button>
+      <label class="close-check">
+        <input type="checkbox" bind:checked={closeAfterSave} />
+        <span>Close tabs</span>
+      </label>
+      <button class="btn inverse small" type="submit" disabled={busy}>
+        {closeAfterSave ? "Save & close" : "Save session"}
+      </button>
       <button class="btn ghost small" type="button" onclick={cancel}>Cancel</button>
     </form>
   {:else}
@@ -124,5 +133,21 @@
     background: var(--bg);
     color: var(--ink);
     font-size: 15px;
+  }
+
+  .close-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .close-check input {
+    accent-color: var(--on-ink);
+    cursor: pointer;
   }
 </style>

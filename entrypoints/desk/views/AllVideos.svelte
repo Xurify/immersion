@@ -5,6 +5,7 @@
   import { englishName } from "../../../lib/languages";
   import { send } from "../../../lib/messages";
   import { load, save } from "../../../lib/storage";
+  import { defaultSessionName, type SaveableTabSummary } from "../../../lib/engine/savedSessions";
   import type { OpenVideo, ReadingItem, Session } from "../../../lib/types";
   import LangName from "../../../ui/LangName.svelte";
   import SetLanguagePopover from "../components/SetLanguagePopover.svelte";
@@ -59,6 +60,12 @@
   let reading = $state<ReadingItem[] | null>(null);
   let problem = $state("");
   let langTarget = $state<LangTarget | null>(null);
+  let saveAllOpen = $state(false);
+  let saveAllName = $state("");
+  let saveAllClose = $state(true);
+  let saveAllBusy = $state(false);
+  let saveAllInput = $state<HTMLInputElement>();
+  let saveableSummary = $state<SaveableTabSummary>({ total: 0, videos: 0, other: 0 });
 
   const tabs = $derived(data.tabs);
   const goalLangs = $derived(Object.keys(data.goals));
@@ -109,9 +116,33 @@
   const savedSessions = $derived(
     [...data.sessions]
       .sort((a, b) => b.savedAt - a.savedAt)
-      .filter((session) => matches(session.name, ...session.videos.map((video) => video.title))),
+      .filter((session) =>
+        matches(
+          session.name,
+          ...session.videos.map((video) => video.title),
+          ...(session.tabs ?? []).map((tab) => tab.title),
+          ...(session.tabs ?? []).map((tab) => tab.url),
+        ),
+      ),
   );
   const readingList = $derived((reading ?? []).filter((item) => matches(item.title)));
+
+  async function refreshSaveableSummary() {
+    try {
+      saveableSummary = await send("tabs:saveable-summary", {});
+    } catch {
+      // Background not ready yet.
+    }
+  }
+
+  $effect(() => {
+    void data.tabs;
+    if (data.loaded) void refreshSaveableSummary();
+  });
+
+  $effect(() => {
+    if (saveAllOpen) saveAllInput?.focus();
+  });
 
   async function call(action: Promise<unknown>): Promise<boolean> {
     problem = "";
@@ -181,10 +212,10 @@
     if (ok) clearSelection();
   }
 
-  async function saveSession(name: string) {
+  async function saveSession(name: string, closeTabs: boolean) {
     const session: Session = {
       id: uid(),
-      name: name || `Session, ${new Date().toLocaleDateString([], { day: "numeric", month: "short" })}`,
+      name: name || defaultSessionName(),
       savedAt: Date.now(),
       videos: picked.map((video) => ({
         url: video.url,
@@ -196,11 +227,50 @@
       })),
     };
     const ok = await call(load("sessions").then((sessions) => save("sessions", [session, ...sessions])));
-    if (ok) clearSelection();
+    if (ok) {
+      if (closeTabs) await call(send("tabs:close", { tabIds: picked.map((video) => video.tabId) }));
+      clearSelection();
+    }
+  }
+
+  function openSaveAll() {
+    void refreshSaveableSummary();
+    saveAllName = "";
+    saveAllClose = true;
+    saveAllOpen = true;
+  }
+
+  function cancelSaveAll() {
+    saveAllOpen = false;
+    saveAllName = "";
+  }
+
+  async function submitSaveAll(event: SubmitEvent) {
+    event.preventDefault();
+    saveAllBusy = true;
+    const ok = await call(send("session:save-all", { name: saveAllName.trim(), closeTabs: saveAllClose }));
+    saveAllBusy = false;
+    if (ok) {
+      cancelSaveAll();
+      clearSelection();
+      source = "saved";
+      void refreshSaveableSummary();
+    }
   }
 
   function openSession(session: Session) {
     void call(send("session:open", { sessionId: session.id }));
+  }
+
+  async function renameSession(session: Session, name: string) {
+    await call(
+      load("sessions").then((sessions) =>
+        save(
+          "sessions",
+          sessions.map((entry) => (entry.id === session.id ? { ...entry, name } : entry)),
+        ),
+      ),
+    );
   }
 
   async function deleteSession(session: Session) {
@@ -293,6 +363,16 @@
               <span>By language</span>
             </button>
           {/if}
+          {#if (source === "open" || source === "saved") && saveableSummary.total > 0}
+            <button
+              type="button"
+              class="btn small soft"
+              onclick={() => (saveAllOpen ? cancelSaveAll() : openSaveAll())}
+              aria-expanded={saveAllOpen}
+            >
+              Save all tabs ({saveableSummary.total})
+            </button>
+          {/if}
           <div class="search-wrap">
             <svg class="search-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -357,6 +437,44 @@
       <p class="problem" role="alert">Could not do that. {problem}</p>
     {/if}
 
+    {#if saveAllOpen}
+      <form class="save-all-card surface" onsubmit={submitSaveAll}>
+        <div class="save-all-head">
+          <div>
+            <p class="save-all-title">Save all current tabs</p>
+            <p class="save-all-meta">
+              {saveableSummary.total} {saveableSummary.total === 1 ? "tab" : "tabs"}
+              {#if saveableSummary.videos > 0 && saveableSummary.other > 0}
+                ({saveableSummary.videos} {saveableSummary.videos === 1 ? "video" : "videos"}, {saveableSummary.other} other)
+              {:else if saveableSummary.videos > 0}
+                ({saveableSummary.videos} {saveableSummary.videos === 1 ? "video" : "videos"})
+              {/if}
+            </p>
+          </div>
+          <label class="save-all-close">
+            <input type="checkbox" bind:checked={saveAllClose} />
+            <span>Close tabs after saving</span>
+          </label>
+        </div>
+        <div class="save-all-controls">
+          <input
+            bind:this={saveAllInput}
+            bind:value={saveAllName}
+            class="input save-all-input"
+            placeholder={defaultSessionName()}
+            aria-label="Session name"
+            onkeydown={(event) => {
+              if (event.key === "Escape") cancelSaveAll();
+            }}
+          />
+          <button class="btn small" type="submit" disabled={saveAllBusy || saveableSummary.total === 0}>
+            {saveAllClose ? "Save & close tabs" : "Save session"}
+          </button>
+          <button class="btn small soft" type="button" onclick={cancelSaveAll}>Cancel</button>
+        </div>
+      </form>
+    {/if}
+
     {#if source === "open"}
       {#if !tabs.length}
         <div class="empty-state">
@@ -411,13 +529,28 @@
       {/if}
     {:else if source === "saved"}
       {#if !data.sessions.length}
-        <p class="empty dim">No saved sessions yet. Select videos under Open tabs and choose Save to keep a set for later.</p>
+        <div class="empty-state">
+          <h2>No saved sessions yet</h2>
+          <p>Save all your open tabs (YouTube or anything else) to close them now and reopen them at any time.</p>
+          {#if saveableSummary.total > 0 && !saveAllOpen}
+            <div class="empty-actions">
+              <button type="button" class="btn small" onclick={openSaveAll}>
+                Save all {saveableSummary.total} open {saveableSummary.total === 1 ? "tab" : "tabs"}
+              </button>
+            </div>
+          {/if}
+        </div>
       {:else if !savedSessions.length}
         <p class="empty dim">No saved sessions match “{query}”.</p>
       {:else}
         <ul class="rows">
           {#each savedSessions as session (session.id)}
-            <SessionRow {session} onopen={() => openSession(session)} ondelete={() => deleteSession(session)} />
+            <SessionRow
+              {session}
+              onopen={() => openSession(session)}
+              onrename={(name) => renameSession(session, name)}
+              ondelete={() => deleteSession(session)}
+            />
           {/each}
         </ul>
       {/if}
@@ -671,6 +804,68 @@
     margin: 0;
     color: var(--danger);
     font-size: 14px;
+  }
+
+  .save-all-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: var(--r-md);
+  }
+
+  .save-all-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+  }
+
+  .save-all-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .save-all-meta {
+    margin: 2px 0 0;
+    color: var(--dim);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .save-all-close {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .save-all-close input {
+    accent-color: var(--ink);
+    cursor: pointer;
+  }
+
+  .save-all-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .save-all-input {
+    flex: 1;
+    min-width: min(18rem, 100%);
+    min-height: 2.25rem;
+    border-radius: 10px;
+    background: var(--bg);
+  }
+
+  .empty-actions {
+    margin-top: 16px;
   }
 
   @media (max-width: 520px) {
