@@ -1,4 +1,4 @@
-import { videoIdOf } from "../format";
+import { dateKey, videoIdOf } from "../format";
 import type { SavedTab, SavedVideo, Session } from "../types";
 import { resolveLang, type TabInfo, type TabsState } from "./tabs";
 import { cleanTitle } from "./title";
@@ -14,11 +14,13 @@ export function isSaveableTabUrl(url: string | undefined): url is string {
   }
 }
 
-export function defaultSessionName(now: number = Date.now()): string {
+function formatNumericTime(now: number): string {
   const date = new Date(now);
-  const day = date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
-  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return `${day} · ${time}`;
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+export function defaultSessionName(now: number = Date.now()): string {
+  return `${dateKey(now)} ${formatNumericTime(now)}`;
 }
 
 export interface SaveableTabSummary {

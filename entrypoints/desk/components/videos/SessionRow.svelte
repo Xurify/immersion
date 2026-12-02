@@ -1,6 +1,6 @@
 <script lang="ts">
   import { langColor } from "../../../../lib/colors.svelte";
-  import { clock, duration, thumbnail } from "../../../../lib/format";
+  import { clock, dateKey, duration, thumbnail } from "../../../../lib/format";
   import { englishName } from "../../../../lib/languages";
   import type { Session } from "../../../../lib/types";
   import MixBar from "./MixBar.svelte";
@@ -61,9 +61,8 @@
   const parts = $derived(mixOf(session.videos.map((video) => ({ lang: video.lang, seconds: video.duration }))));
   const saved = $derived.by(() => {
     const date = new Date(session.savedAt);
-    const day = date.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
-    const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    return `${day} · ${time}`;
+    const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+    return `${dateKey(date)} ${time}`;
   });
 
   const summaryText = $derived.by(() => {
@@ -76,7 +75,7 @@
       items.push(`${videoCount} ${videoCount === 1 ? "video" : "videos"}`);
     }
     if (seconds > 0) items.push(duration(seconds));
-    return items.join(" · ");
+    return items.join(", ");
   });
 
   function setViewMode(next: SessionViewMode) {
@@ -292,7 +291,7 @@
                       <i class="dot" style:background={langColor(entry.video.lang)} aria-hidden="true"></i>
                       <span>{englishName(entry.video.lang)}</span>
                       {#if entry.video.channel}
-                        <span aria-hidden="true">·</span>
+                        <span aria-hidden="true">—</span>
                       {/if}
                     {/if}
                     <span class="sub-text">{entry.video?.channel || host}</span>
@@ -329,7 +328,7 @@
                     {#if entry.video?.lang}
                       <i class="dot" style:background={langColor(entry.video.lang)} aria-hidden="true"></i>
                       <span>{englishName(entry.video.lang)}</span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">—</span>
                     {/if}
                     <span>{entry.video?.channel || host}</span>
                   </span>

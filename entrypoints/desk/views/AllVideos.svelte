@@ -445,9 +445,9 @@
             <p class="save-all-meta">
               {saveableSummary.total} {saveableSummary.total === 1 ? "tab" : "tabs"}
               {#if saveableSummary.videos > 0 && saveableSummary.other > 0}
-                · {saveableSummary.videos} {saveableSummary.videos === 1 ? "video" : "videos"}, {saveableSummary.other} other
+                ({saveableSummary.videos} {saveableSummary.videos === 1 ? "video" : "videos"}, {saveableSummary.other} other)
               {:else if saveableSummary.videos > 0}
-                · {saveableSummary.videos} {saveableSummary.videos === 1 ? "video" : "videos"}
+                ({saveableSummary.videos} {saveableSummary.videos === 1 ? "video" : "videos"})
               {/if}
             </p>
           </div>
