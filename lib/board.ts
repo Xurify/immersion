@@ -108,9 +108,14 @@ export function remaining(card: Pick<Card, "duration" | "position">): number {
   return Math.max(0, card.duration - card.position);
 }
 
+/** Watched past the first 10 s with more than 15 s to go; a length that is not known yet counts as unfinished. */
+export function inProgress(video: Pick<Card, "duration" | "position">): boolean {
+  return Math.floor(video.position) > 10 && (video.duration <= 0 || remaining(video) > 15);
+}
+
 /** URL that resumes the card a few seconds before where it was left. */
 export function resumeUrl(card: Card): string {
-  const at = Math.floor(card.position) > 10 && remaining(card) > 15 ? Math.floor(card.position) - 3 : 0;
+  const at = inProgress(card) && card.duration > 0 ? Math.floor(card.position) - 3 : 0;
   return videoUrl(card.videoId, at);
 }
 

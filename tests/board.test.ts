@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { emptyBoard, move, nowPlayingOf, pruneDone, remove, resumeUrl, upsert, type Card } from "../lib/board";
+import { emptyBoard, inProgress, move, nowPlayingOf, pruneDone, remove, resumeUrl, upsert, type Card } from "../lib/board";
 import type { OpenVideo } from "../lib/types";
 
 const card = (videoId: string, extra: Partial<Card> = {}): Card => ({
@@ -76,4 +76,11 @@ test("a quiet session gives way to a video you started yourself, and holds other
 
 test("now playing ignores tabs outside the goal languages", () => {
   expect(nowPlayingOf(null, [tab(1, "x", { lang: "uk", playing: true, audible: true })], ["sk"])).toBeNull();
+});
+
+test("inProgress needs a started video with time left", () => {
+  expect(inProgress({ position: 5, duration: 600 })).toBe(false);
+  expect(inProgress({ position: 120, duration: 600 })).toBe(true);
+  expect(inProgress({ position: 590, duration: 600 })).toBe(false);
+  expect(inProgress({ position: 120, duration: 0 })).toBe(true);
 });

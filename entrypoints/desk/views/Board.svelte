@@ -4,6 +4,7 @@
   import {
     asPlannable,
     columnSeconds,
+    inProgress,
     move,
     remove as removeCard,
     stashesLang,
@@ -48,6 +49,7 @@
 
   let optimistic = $state<BoardState | null>(null);
   let filter = $state<string | null>(null);
+  let startedOnly = $state(false);
   let dragId = $state<string | null>(null);
   let slot = $state<{ lane: LaneKey; at: number } | null>(null);
   let menuId = $state<string | null>(null);
@@ -69,8 +71,18 @@
   const goalLangs = $derived(Object.keys(data.goals));
   const activeFilter = $derived(filter && goals.some((progressRow) => progressRow.lang === filter) ? filter : null);
 
+  const isStarted = (row: Row): boolean => row.lane !== "done" && inProgress(row);
+  const startedCount = $derived(
+    LANES.reduce(
+      (count, lane) =>
+        count + lanes[lane].filter((row) => isStarted(row) && (!activeFilter || row.lang === activeFilter)).length,
+      0,
+    ),
+  );
+
   const shownRows = $derived.by((): Record<LaneKey, Row[]> => {
-    const keep = (row: Row): boolean => !activeFilter || row.lang === activeFilter;
+    const keep = (row: Row): boolean =>
+      (!activeFilter || row.lang === activeFilter) && (!startedOnly || isStarted(row));
     const output = {} as Record<LaneKey, Row[]>;
     for (const lane of LANES) output[lane] = lanes[lane].filter(keep);
     return output;
@@ -142,7 +154,11 @@
   const nextSeconds = $derived(columnSeconds(board, "next", activeFilter ?? undefined));
   const allNextSeconds = $derived(columnSeconds(board, "next"));
   const nextTitle = $derived(lanes.next[0]?.title ?? "");
-  const playingHint = $derived(data.nowPlaying ? "Hidden by the language filter." : HINT.playing);
+  const playingHint = $derived(data.nowPlaying ? "Hidden by the filter." : HINT.playing);
+
+  function hintOf(lane: LaneKey): string {
+    return startedOnly ? "Nothing started and unfinished here." : HINT[lane];
+  }
 
   $effect(() => {
     const timer = setInterval(() => (now = Date.now()), 30_000);
@@ -620,8 +636,9 @@
         </section>
       </div>
 
-      {#if goals.length}
-        <div class="chips" class:filtering={activeFilter !== null} role="group" aria-label="Filter by language">
+      {#if goals.length || startedCount || startedOnly}
+        <div class="chips" class:filtering={activeFilter !== null} role="group" aria-label="Filter videos">
+          {#if goals.length}
           <button class="goal all" type="button" aria-pressed={activeFilter === null} onclick={() => (filter = null)}>All</button>
           {#each goals as progressRow (progressRow.lang)}
             {@const share =
@@ -657,6 +674,19 @@
               <span class="goal-bar" aria-hidden="true"><i style:width="{share}%"></i></span>
             </button>
           {/each}
+          {/if}
+          <button
+            class="goal started"
+            type="button"
+            aria-pressed={startedOnly}
+            title="Videos you started and have not finished"
+            onclick={() => (startedOnly = !startedOnly)}
+          >
+            <span class="goal-top">
+              <span class="goal-name">In progress</span>
+              <span class="count">{startedCount}</span>
+            </span>
+          </button>
         </div>
       {/if}
     </div>
@@ -686,7 +716,7 @@
         meta={metaOf("inbox")}
         metaNote={metaNote("inbox")}
         rows={shownRows.inbox}
-        hint={HINT.inbox}
+        hint={hintOf("inbox")}
         slot={slotFor("inbox")}
         {dragId}
         stop={stopFor("inbox")}
@@ -709,7 +739,7 @@
         meta={metaOf("next")}
         metaNote={metaNote("next")}
         rows={shownRows.next}
-        hint={HINT.next}
+        hint={hintOf("next")}
         slot={slotFor("next")}
         {dragId}
         stop={stopFor("next")}
@@ -739,7 +769,7 @@
         meta={metaOf("done")}
         metaNote={metaNote("done")}
         rows={shownRows.done}
-        hint={HINT.done}
+        hint={hintOf("done")}
         slot={slotFor("done")}
         {dragId}
         stop={stopFor("done")}
@@ -756,7 +786,7 @@
         meta={metaOf("later")}
         metaNote={metaNote("later")}
         rows={shownRows.later}
-        hint={HINT.later}
+        hint={hintOf("later")}
         slot={slotFor("later")}
         {dragId}
         stop={stopFor("later")}
@@ -931,6 +961,25 @@
     padding-inline: 13px;
     font-size: 13px;
     font-weight: 700;
+  }
+
+  .goal.started {
+    min-width: 0;
+    justify-content: center;
+    margin-inline-start: auto;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .goal.started[aria-pressed="true"] {
+    background: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+    color: var(--on-ink);
+  }
+
+  .goal.started[aria-pressed="true"] .count {
+    color: inherit;
+    opacity: 0.75;
   }
 
   .goal.all[aria-pressed="true"] {
