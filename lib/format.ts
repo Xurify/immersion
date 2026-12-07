@@ -70,6 +70,14 @@ export function rutubeChannelId(raw: string | number): string {
   return text.startsWith(RUTUBE_PREFIX) ? text : `${RUTUBE_PREFIX}${text}`;
 }
 
+export function isShortUrl(url: string): boolean {
+  try {
+    return new URL(url).pathname.startsWith("/shorts/");
+  } catch {
+    return false;
+  }
+}
+
 export function videoIdOf(url: string): string | null {
   try {
     const parsed = new URL(url);

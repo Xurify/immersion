@@ -1,4 +1,4 @@
-import { videoIdOf } from "../format";
+import { isShortUrl, videoIdOf } from "../format";
 import type { SessionShape } from "../storage";
 import type { Lang, OpenVideo, Overrides, VideoMeta } from "../types";
 import { cleanTitle } from "./title";
@@ -67,7 +67,7 @@ export function buildOpenVideos(tabs: TabInfo[], state: TabsState, now?: number)
       playing: Boolean(live?.playing && (now === undefined || now - live.at < LIVE_FRESH_MS)),
       audible: tab.audible ?? false,
       asleep: tab.discarded ?? false,
-      isShort: new URL(url).pathname.startsWith("/shorts/"),
+      isShort: isShortUrl(url),
     });
   }
   return videos;

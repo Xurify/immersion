@@ -1,4 +1,5 @@
 import { COLUMNS, cardFromTab, columnOf, remaining, type Board, type Card, type Column } from "../../../../lib/board";
+import { isShortUrl } from "../../../../lib/format";
 import type { Lang, OpenVideo } from "../../../../lib/types";
 
 /** "playing" is a lane of its own: the card the background is playing, wherever it is stored. */
@@ -33,6 +34,7 @@ export interface Row {
   duration: number;
   /** Seconds actually played. */
   watched: number;
+  isShort: boolean;
 }
 
 export interface CardActions {
@@ -68,6 +70,7 @@ function rowOf(card: Card, tab: OpenVideo | null, source: Column | null, lane: L
     position: tab ? tab.position : card.position,
     duration: tab?.duration || card.duration,
     watched: watched[card.videoId] ?? 0,
+    isShort: tab?.isShort ?? isShortUrl(card.url),
   };
 }
 

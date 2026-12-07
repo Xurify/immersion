@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import { buildOpenVideos, resolveLang, type TabInfo, type TabsState } from "../lib/engine/tabs";
+import { isShortUrl } from "../lib/format";
 import type { Overrides, VideoMeta } from "../lib/types";
 
 const WATCH = "https://www.youtube.com/watch?v=";
@@ -98,4 +99,11 @@ test("resolveLang prefers video, then channel, then detected", () => {
   expect(resolveLang("v2", "Chan", "es", overrides)).toBe("it");
   expect(resolveLang("v2", "Other", "es", overrides)).toBe("es");
   expect(resolveLang("v2", "Other", null, overrides)).toBeNull();
+});
+
+test("isShortUrl detects YouTube and Rutube Shorts URLs", () => {
+  expect(isShortUrl("https://www.youtube.com/shorts/dQw4w9WgXcQ")).toBe(true);
+  expect(isShortUrl("https://rutube.ru/shorts/b27f0f03bdf3655b44fa9d7a9aa4344b/")).toBe(true);
+  expect(isShortUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe(false);
+  expect(isShortUrl("not a url")).toBe(false);
 });

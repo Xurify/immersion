@@ -249,25 +249,41 @@ img {
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
+  gap: 0.45em;
   min-height: 2rem;
-  padding: 0 0.8rem;
-  border: 1.5px solid var(--line);
+  padding: 0 0.85rem;
+  border: 0;
   border-radius: var(--pill);
-  background: transparent;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
   font-size: 14px;
   font-weight: 500;
-  color: var(--ink);
+  color: var(--ink-2);
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .pill:hover {
-  border-color: color-mix(in srgb, var(--ink) 40%, var(--line));
+  background: var(--raised-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--ink);
+}
+
+.pill:active {
+  transform: scale(0.97);
 }
 
 .pill[aria-pressed="true"],
 .pill[aria-current="true"] {
-  border-color: var(--ink);
-  background: var(--soft);
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--on-ink);
+}
+
+.pill[aria-pressed="true"]:hover,
+.pill[aria-current="true"]:hover {
+  background: color-mix(in srgb, var(--ink) 88%, var(--bg));
+  box-shadow: none;
+  color: var(--on-ink);
 }
 
 /* One choice out of a few: Week / Month / Quarter, theme, sources. */
@@ -338,6 +354,12 @@ img {
 .pill .count {
   color: var(--dim);
   font-variant-numeric: tabular-nums;
+}
+
+.pill[aria-pressed="true"] .count,
+.pill[aria-current="true"] .count {
+  color: inherit;
+  opacity: 0.65;
 }
 
 .dot {

@@ -51,6 +51,7 @@
   let source = $state<Source>("open");
   let query = $state("");
   let langFilter = $state<string | null>(null);
+  let shortsOnly = $state(false);
   let sortKey = $state<VideoSortKey>(initialSort.key);
   let sortDir = $state<SortDirection>(initialSort.direction);
   let grouped = $state(loadVideoGrouped());
@@ -77,7 +78,17 @@
     langFilter !== null && allLangGroups.some((group) => langKey(group.lang) === langFilter) ? langFilter : null,
   );
 
-  const queryMatched = $derived(tabs.filter((video) => matches(video.title, video.channel)));
+  const totalShortsCount = $derived(tabs.filter((video) => video.isShort).length);
+  const baseTabs = $derived(shortsOnly ? tabs.filter((video) => video.isShort) : tabs);
+  const queryMatched = $derived(baseTabs.filter((video) => matches(video.title, video.channel)));
+  const shortsCount = $derived(
+    tabs.filter(
+      (video) =>
+        video.isShort &&
+        (activeLangFilter === null || langKey(video.lang) === activeLangFilter) &&
+        matches(video.title, video.channel),
+    ).length,
+  );
   const queryLangGroups = $derived(groupVideosByLanguage(queryMatched, goalLangs));
   const visible = $derived(
     activeLangFilter === null
@@ -88,7 +99,7 @@
   const loadingCount = $derived(tabs.filter((video) => video.duration <= 0).length);
   const knownCount = $derived(tabs.length - loadingCount);
   const totalSeconds = $derived(tabs.reduce((sum, video) => sum + (video.duration > 0 ? video.remaining : 0), 0));
-  const longest = $derived(tabs.reduce((max, video) => Math.max(max, video.duration), 1));
+  const longest = $derived((shortsOnly ? baseTabs : tabs).reduce((max, video) => Math.max(max, video.duration), 1));
   const mix = $derived(mixOf(tabs.map((video) => ({ lang: video.lang, seconds: video.remaining }))));
 
   const groups = $derived(groupVideosByLanguage(sortedVisible, goalLangs));
@@ -397,37 +408,52 @@
       {#if source === "open" && tabs.length}
         <MixBar parts={mix} height={10} />
 
-        {#if allLangGroups.length >= 2}
-          <div class="lang-filter" role="group" aria-label="Filter by language">
-            <button
-              type="button"
-              class="pill"
-              aria-pressed={activeLangFilter === null}
-              onclick={() => (langFilter = null)}
-            >
-              <span>All</span>
-              <span class="count">{queryMatched.length}</span>
-            </button>
-            {#each allLangGroups as group (group.lang ?? UNKNOWN_LANG_KEY)}
-              {@const key = langKey(group.lang)}
-              {@const matching = queryLangGroups.find((entry) => langKey(entry.lang) === key)}
-              {@const matchCount = matching?.videos.length ?? 0}
-              {@const groupSelected = matching ? selectionState(selected, matching.videos).count : 0}
+        {#if allLangGroups.length >= 2 || totalShortsCount > 0 || shortsOnly}
+          <div class="lang-filter" role="group" aria-label="Filter videos">
+            {#if allLangGroups.length >= 2}
               <button
                 type="button"
                 class="pill"
-                aria-pressed={activeLangFilter === key}
-                onclick={() => (langFilter = activeLangFilter === key ? null : key)}
+                aria-pressed={activeLangFilter === null}
+                onclick={() => (langFilter = null)}
               >
-                <i class="dot" style:background={langColor(group.lang)} aria-hidden="true"></i>
-                {#if group.lang}
-                  <LangName lang={group.lang} />
-                {:else}
-                  <span>Unknown</span>
-                {/if}
-                <span class="count">{groupSelected > 0 ? `${groupSelected}/${matchCount}` : matchCount}</span>
+                <span>All</span>
+                <span class="count">{queryMatched.length}</span>
               </button>
-            {/each}
+              {#each allLangGroups as group (group.lang ?? UNKNOWN_LANG_KEY)}
+                {@const key = langKey(group.lang)}
+                {@const matching = queryLangGroups.find((entry) => langKey(entry.lang) === key)}
+                {@const matchCount = matching?.videos.length ?? 0}
+                {@const groupSelected = matching ? selectionState(selected, matching.videos).count : 0}
+                <button
+                  type="button"
+                  class="pill"
+                  aria-pressed={activeLangFilter === key}
+                  onclick={() => (langFilter = activeLangFilter === key ? null : key)}
+                >
+                  <i class="dot" style:background={langColor(group.lang)} aria-hidden="true"></i>
+                  {#if group.lang}
+                    <LangName lang={group.lang} />
+                  {:else}
+                    <span>Unknown</span>
+                  {/if}
+                  <span class="count">{groupSelected > 0 ? `${groupSelected}/${matchCount}` : matchCount}</span>
+                </button>
+              {/each}
+            {/if}
+            {#if totalShortsCount > 0 || shortsOnly}
+              <button
+                type="button"
+                class="pill shorts-pill"
+                class:push-end={allLangGroups.length >= 2}
+                aria-pressed={shortsOnly}
+                title="Show only YouTube and Rutube Shorts"
+                onclick={() => (shortsOnly = !shortsOnly)}
+              >
+                <span>Shorts</span>
+                <span class="count">{shortsCount}</span>
+              </button>
+            {/if}
           </div>
         {/if}
       {/if}
@@ -484,11 +510,16 @@
       {:else if !visible.length}
         <p class="empty dim">
           {#if needle && activeLangFilter !== null}
-            No open videos match “{query}” in {activeFilterLabel}.
+            No open {shortsOnly ? "shorts" : "videos"} match “{query}” in {activeFilterLabel}.
           {:else if needle}
-            No open videos match “{query}”.
+            No open {shortsOnly ? "shorts" : "videos"} match “{query}”.
+          {:else if activeLangFilter !== null}
+            No open {shortsOnly ? "shorts" : "videos"} in {activeFilterLabel}.
           {:else}
-            No open videos in {activeFilterLabel}.
+            No open shorts.
+          {/if}
+          {#if shortsOnly}
+            <button type="button" class="reset-filter" onclick={() => (shortsOnly = false)}>Show all videos</button>
           {/if}
           {#if activeLangFilter !== null}
             <button type="button" class="reset-filter" onclick={() => (langFilter = null)}>Show all languages</button>
@@ -734,15 +765,18 @@
   }
 
   .lang-filter .pill {
-    min-height: 1.9rem;
-    padding: 0 0.75rem;
-    background: var(--raised);
+    min-height: 2rem;
+    padding: 0 0.8rem;
     font-size: 13.5px;
     font-weight: 600;
   }
 
   .lang-filter .pill :global(.native) {
     font-size: 15px;
+  }
+
+  .shorts-pill.push-end {
+    margin-inline-start: auto;
   }
 
   .reset-filter {
