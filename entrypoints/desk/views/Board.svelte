@@ -50,6 +50,7 @@
   let optimistic = $state<BoardState | null>(null);
   let filter = $state<string | null>(null);
   let startedOnly = $state(false);
+  let shortsOnly = $state(false);
   let dragId = $state<string | null>(null);
   let slot = $state<{ lane: LaneKey; at: number } | null>(null);
   let menuId = $state<string | null>(null);
@@ -79,10 +80,17 @@
       0,
     ),
   );
+  const shortsCount = $derived(
+    LANES.reduce(
+      (count, lane) =>
+        count + lanes[lane].filter((row) => row.isShort && (!activeFilter || row.lang === activeFilter)).length,
+      0,
+    ),
+  );
 
   const shownRows = $derived.by((): Record<LaneKey, Row[]> => {
     const keep = (row: Row): boolean =>
-      (!activeFilter || row.lang === activeFilter) && (!startedOnly || isStarted(row));
+      (!activeFilter || row.lang === activeFilter) && (!startedOnly || isStarted(row)) && (!shortsOnly || row.isShort);
     const output = {} as Record<LaneKey, Row[]>;
     for (const lane of LANES) output[lane] = lanes[lane].filter(keep);
     return output;
@@ -157,6 +165,8 @@
   const playingHint = $derived(data.nowPlaying ? "Hidden by the filter." : HINT.playing);
 
   function hintOf(lane: LaneKey): string {
+    if (shortsOnly && startedOnly) return "No started shorts here.";
+    if (shortsOnly) return "No shorts here.";
     return startedOnly ? "Nothing started and unfinished here." : HINT[lane];
   }
 
@@ -636,7 +646,7 @@
         </section>
       </div>
 
-      {#if goals.length || startedCount || startedOnly}
+      {#if goals.length || startedCount || startedOnly || shortsCount || shortsOnly}
         <div class="chips" class:filtering={activeFilter !== null} role="group" aria-label="Filter videos">
           {#if goals.length}
           <button class="goal all" type="button" aria-pressed={activeFilter === null} onclick={() => (filter = null)}>All</button>
@@ -675,18 +685,34 @@
             </button>
           {/each}
           {/if}
-          <button
-            class="goal started"
-            type="button"
-            aria-pressed={startedOnly}
-            title="Videos you started and have not finished"
-            onclick={() => (startedOnly = !startedOnly)}
-          >
-            <span class="goal-top">
-              <span class="goal-name">In progress</span>
-              <span class="count">{startedCount}</span>
-            </span>
-          </button>
+          <div class="chip-toggles">
+            {#if shortsCount > 0 || shortsOnly}
+              <button
+                class="goal toggle"
+                type="button"
+                aria-pressed={shortsOnly}
+                title="Show only YouTube and Rutube Shorts"
+                onclick={() => (shortsOnly = !shortsOnly)}
+              >
+                <span class="goal-top">
+                  <span class="goal-name">Shorts</span>
+                  <span class="count">{shortsCount}</span>
+                </span>
+              </button>
+            {/if}
+            <button
+              class="goal toggle"
+              type="button"
+              aria-pressed={startedOnly}
+              title="Videos you started and have not finished"
+              onclick={() => (startedOnly = !startedOnly)}
+            >
+              <span class="goal-top">
+                <span class="goal-name">In progress</span>
+                <span class="count">{startedCount}</span>
+              </span>
+            </button>
+          </div>
         </div>
       {/if}
     </div>
@@ -963,21 +989,27 @@
     font-weight: 700;
   }
 
-  .goal.started {
+  .chip-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-inline-start: auto;
+  }
+
+  .goal.toggle {
     min-width: 0;
     justify-content: center;
-    margin-inline-start: auto;
     font-size: 13px;
     font-weight: 700;
   }
 
-  .goal.started[aria-pressed="true"] {
+  .goal.toggle[aria-pressed="true"] {
     background: var(--ink);
     box-shadow: inset 0 0 0 1px var(--ink);
     color: var(--on-ink);
   }
 
-  .goal.started[aria-pressed="true"] .count {
+  .goal.toggle[aria-pressed="true"] .count {
     color: inherit;
     opacity: 0.75;
   }
