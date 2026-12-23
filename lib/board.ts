@@ -108,6 +108,11 @@ export function remaining(card: Pick<Card, "duration" | "position">): number {
   return Math.max(0, card.duration - card.position);
 }
 
+/** The length has not arrived yet. A livestream has none, so it is not waiting for one. */
+export function awaitingLength(video: Pick<OpenVideo, "duration" | "isLive">): boolean {
+  return video.duration <= 0 && !video.isLive;
+}
+
 /** Watched past the first 10 s with more than 15 s to go; a length that is not known yet counts as unfinished. */
 export function inProgress(video: Pick<Card, "duration" | "position">): boolean {
   return Math.floor(video.position) > 10 && (video.duration <= 0 || remaining(video) > 15);

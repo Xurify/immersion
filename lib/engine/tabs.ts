@@ -57,6 +57,7 @@ export function buildOpenVideos(tabs: TabInfo[], state: TabsState, now?: number)
       title: meta?.title ?? cleanTitle(tab.title ?? ""),
       channel,
       duration,
+      ...(meta?.isLive ? { isLive: true } : {}),
       detectedLang,
       tabId: tab.id,
       windowId: tab.windowId,

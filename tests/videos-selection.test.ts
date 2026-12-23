@@ -38,6 +38,7 @@ test("groupVideosByLanguage orders goal languages first, then others by time lef
     makeVideo({ tabId: 4, lang: "sk", remaining: 100 }),
     makeVideo({ tabId: 5, lang: "fr", remaining: 2000 }),
     makeVideo({ tabId: 6, lang: "en", duration: 0, remaining: 0 }),
+    makeVideo({ tabId: 7, lang: "en", duration: 0, remaining: 0, isLive: true }),
   ];
 
   const groups = groupVideosByLanguage(videos, ["sk", "ja"]);

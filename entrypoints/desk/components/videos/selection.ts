@@ -1,3 +1,4 @@
+import { awaitingLength } from "../../../../lib/board";
 import type { OpenVideo } from "../../../../lib/types";
 
 export type SelectionState = "none" | "some" | "all";
@@ -38,7 +39,7 @@ export function groupVideosByLanguage(
         lang,
         videos: groupVideos,
         seconds: groupVideos.reduce((sum, video) => sum + (video.duration > 0 ? video.remaining : 0), 0),
-        loading: groupVideos.filter((video) => video.duration <= 0).length,
+        loading: groupVideos.filter(awaitingLength).length,
       }),
     )
     .sort(

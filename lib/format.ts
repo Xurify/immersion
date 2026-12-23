@@ -83,8 +83,8 @@ export function videoIdOf(url: string): string | null {
     const parsed = new URL(url);
     if (/(^|\.)youtube\.com$/.test(parsed.hostname)) {
       if (parsed.pathname === "/watch") return parsed.searchParams.get("v");
-      const short = parsed.pathname.match(/^\/shorts\/([\w-]{6,})/);
-      return short?.[1] ?? null;
+      const inPath = parsed.pathname.match(/^\/(?:shorts|live)\/([\w-]{6,})/);
+      return inPath?.[1] ?? null;
     }
     if (/(^|\.)rutube\.ru$/.test(parsed.hostname)) {
       const match = parsed.pathname.match(/^\/(?:video(?:\/private)?|shorts|live\/video|play\/embed)\/([a-f0-9]{32})(?:\/|$)/i);

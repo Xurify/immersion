@@ -108,6 +108,7 @@ export function metaFromPlayerResponse(response: PlayerResponse | null | undefin
     channel: details.author ?? "",
     ...(details.channelId ? { channelId: details.channelId } : {}),
     duration: details.isLive ? 0 : Number(details.lengthSeconds) || 0,
+    ...(details.isLive ? { isLive: true } : {}),
     detectedLang,
     langSource: detectedLang ? "captions" : undefined,
   };
@@ -128,6 +129,7 @@ export function mergeMeta(previous: VideoMeta | undefined, incoming: VideoMeta):
     title: incoming.title || previous.title,
     channel: incoming.channel || previous.channel,
     duration: incoming.duration || previous.duration,
+    ...(incoming.isLive ? { isLive: true } : {}),
     detectedLang: keep.detectedLang,
     langSource: keep.langSource,
     ...(incoming.channelId || previous.channelId ? { channelId: incoming.channelId || previous.channelId } : {}),
