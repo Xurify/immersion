@@ -96,7 +96,7 @@ test("mergeMeta keeps existing non-empty values when the fresh one is empty", ()
 });
 
 test("metaFromPlayerResponse reports live streams with zero duration and no video as null", () => {
-  expect(metaFromPlayerResponse({ videoDetails: { ...details, isLive: true } })?.duration).toBe(0);
+  expect(metaFromPlayerResponse({ videoDetails: { ...details, isLive: true } })).toMatchObject({ duration: 0, isLive: true });
   expect(metaFromPlayerResponse({ videoDetails: {} })).toBeNull();
   expect(metaFromPlayerResponse(undefined)).toBeNull();
 });
@@ -109,4 +109,12 @@ test("an auto-dubbed default track does not hide the original language", () => {
     streamingData: { adaptiveFormats: [{ audioTrack: { id: "en-US.10", displayName: "English (US)", audioIsDefault: true, isAutoDubbed: true } }, { audioTrack: { id: "ru.4", displayName: "Russian original", audioIsDefault: false } }] },
   };
   expect(detectLanguage(response)).toBe("ru");
+});
+
+test("mergeMeta drops the live flag once a stream has ended and has a length", () => {
+  const streaming = mergeMeta(base, { ...base, isLive: true });
+  expect(streaming.isLive).toBe(true);
+  const ended = mergeMeta(streaming, { ...base, duration: 5400 });
+  expect(ended.duration).toBe(5400);
+  expect(ended.isLive).toBeUndefined();
 });

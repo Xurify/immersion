@@ -8,6 +8,8 @@ export interface VideoMeta {
   channel: string;
   /** Seconds; 0 for live streams or while unknown. */
   duration: number;
+  /** Streaming right now, so there is no length to wait for. */
+  isLive?: boolean;
   /** Detected spoken language, before any override. */
   detectedLang: Lang | null;
   /** "text" is a guess from the title, so captions or audio data can replace it. */

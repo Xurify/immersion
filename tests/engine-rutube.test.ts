@@ -73,8 +73,8 @@ test("metaFromRutubePlayOptions and metaFromRutubeVideo report livestreams with 
       title: "Прямой эфир",
       duration: 50000,
       live_streams: { hls: [{}] },
-    })?.duration,
-  ).toBe(0);
+    }),
+  ).toMatchObject({ duration: 0, isLive: true });
   expect(
     metaFromRutubeVideo({
       id: SAMPLE_ID,
@@ -89,6 +89,7 @@ test("metaFromRutubePlayOptions and metaFromRutubeVideo report livestreams with 
     channel: "Channel",
     channelId: "rutube:1",
     duration: 0,
+    isLive: true,
     detectedLang: null,
   });
 });

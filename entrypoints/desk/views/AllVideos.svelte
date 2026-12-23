@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { awaitingLength } from "../../../lib/board";
   import { langColor } from "../../../lib/colors.svelte";
   import { data } from "../../../lib/data.svelte";
   import { hoursClock, uid } from "../../../lib/format";
@@ -96,7 +97,7 @@
       : queryMatched.filter((video) => langKey(video.lang) === activeLangFilter),
   );
   const sortedVisible = $derived(sortVideos(visible, sortKey, sortDir));
-  const loadingCount = $derived(tabs.filter((video) => video.duration <= 0).length);
+  const loadingCount = $derived(tabs.filter(awaitingLength).length);
   const knownCount = $derived(tabs.length - loadingCount);
   const totalSeconds = $derived(tabs.reduce((sum, video) => sum + (video.duration > 0 ? video.remaining : 0), 0));
   const longest = $derived((shortsOnly ? baseTabs : tabs).reduce((max, video) => Math.max(max, video.duration), 1));

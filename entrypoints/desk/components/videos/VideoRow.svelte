@@ -64,6 +64,8 @@
     {#if known}
       <span class="time">{clock(video.remaining)} left</span>
       {#if video.position > 0}<span>{Math.round(seenPct)}% seen</span>{/if}
+    {:else if video.isLive}
+      <span>Livestream</span>
     {/if}
     {#if video.asleep}<span class="tag">Asleep</span>{/if}
   </div>
@@ -72,7 +74,7 @@
     <span class="bar" aria-hidden="true">
       <span class="len" style:width="{lengthPct}%"><span class="seen" style:width="{seenPct}%"></span></span>
     </span>
-  {:else}
+  {:else if !video.isLive}
     <span class="bar shimmer" aria-hidden="true"></span>
   {/if}
 </li>

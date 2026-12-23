@@ -84,6 +84,7 @@ export function metaFromRutubePlayOptions(options: RutubePlayOptions | null | un
     channel: options?.author?.name ?? "",
     ...(options?.author?.id != null ? { channelId: rutubeChannelId(options.author.id) } : {}),
     duration: durationSeconds,
+    ...(isLive ? { isLive: true } : {}),
     detectedLang,
     ...(detectedLang ? { langSource: "captions" as const } : {}),
   };
@@ -101,6 +102,7 @@ export function metaFromRutubeVideo(info: RutubeVideoInfo | null | undefined): V
     channel: info.author?.name ?? "",
     ...(info.author?.id != null ? { channelId: rutubeChannelId(info.author.id) } : {}),
     duration: durationSeconds,
+    ...(isLive ? { isLive: true } : {}),
     detectedLang: null,
   };
 }

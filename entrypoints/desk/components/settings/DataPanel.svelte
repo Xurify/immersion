@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { awaitingLength } from "../../../../lib/board";
   import { data } from "../../../../lib/data.svelte";
   import { dateKey } from "../../../../lib/format";
   import { send } from "../../../../lib/messages";
@@ -68,7 +69,7 @@
     message = `Exported ${count} ${count === 1 ? "sentence" : "sentences"} for Clozemaster${skipped ? `; ${skipped} without a translation were left out` : ""}. In a custom collection, choose Add Sentences > Upload file.`;
   }
 
-  const missing = $derived(data.tabs.filter((video) => video.duration <= 0).length);
+  const missing = $derived(data.tabs.filter(awaitingLength).length);
 
   async function handleRetryDetails(): Promise<void> {
     busy = true;

@@ -73,6 +73,12 @@ test("a tab without meta uses its cleaned title, the URL start time and the vide
   expect(video?.lang).toBe("ko");
 });
 
+test("a livestream opened from a /live/ link is an open video marked live", () => {
+  const tabs: TabInfo[] = [{ id: 1, windowId: 1, index: 0, url: "https://www.youtube.com/live/pPYXXHmeoE8?si=x" }];
+  const meta = { pPYXXHmeoE8: { videoId: "pPYXXHmeoE8", title: "Эфир", channel: "Канал", duration: 0, isLive: true, detectedLang: "ru" } };
+  expect(buildOpenVideos(tabs, state({ meta }))[0]).toMatchObject({ videoId: "pPYXXHmeoE8", isLive: true, lang: "ru" });
+});
+
 test("live playback for another video in the same tab is ignored", () => {
   const tabs: TabInfo[] = [{ id: 1, windowId: 1, index: 0, url: `${WATCH}bbbbbbbbbbb`, title: "x" }];
   const [video] = buildOpenVideos(tabs, state({ live: { 1: { videoId: "aaaaaaaaaaa", position: 99, playing: true, at: 1 } } }));

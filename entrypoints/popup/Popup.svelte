@@ -2,7 +2,7 @@
   import LangName from "../../ui/LangName.svelte";
   import { clock, minutes, thumbnail } from "../../lib/format";
   import { langColor } from "../../lib/colors.svelte";
-  import { asPlannable, columnSeconds, stashesLang, stashKeepTabIds } from "../../lib/board";
+  import { asPlannable, awaitingLength, columnSeconds, stashesLang, stashKeepTabIds } from "../../lib/board";
   import { data } from "../../lib/data.svelte";
   import { send } from "../../lib/messages";
   import { defaultBudget, planSession } from "../../lib/plan";
@@ -61,7 +61,7 @@
 
   const thisTab = $derived(data.tabs.find((video) => video.tabId === activeTabId));
   const planEmpty = $derived(plan.videos.length === 0);
-  const unreadCount = $derived(data.tabs.filter((video) => video.duration <= 0).length);
+  const unreadCount = $derived(data.tabs.filter(awaitingLength).length);
   const reading = $derived(unreadCount > 0);
 
   const ringSegments = $derived<RingSegment[]>(
@@ -75,7 +75,8 @@
     })),
   );
 
-  const thisTabKnown = $derived(Boolean(thisTab && thisTab.duration > 0));
+  const thisTabKnown = $derived(Boolean(thisTab && !awaitingLength(thisTab)));
+  const thisTabWatched = $derived(Math.floor((thisTab ? (data.watched[thisTab.videoId] ?? 0) : 0) / 60));
   const upNextCount = $derived(data.board.columns.next.length);
   const upNextMinutes = $derived(minutes(columnSeconds(data.board, "next")));
 
@@ -500,7 +501,11 @@
                 Language not detected
               {/if}
               <span aria-hidden="true">·</span>
-              <span class="num">{clock(thisTab.remaining)} left</span>
+              {#if thisTab.isLive}
+                <span class="num">Livestream, {thisTabWatched} min counted</span>
+              {:else}
+                <span class="num">{clock(thisTab.remaining)} left</span>
+              {/if}
             {:else}
               Reading video details…
             {/if}
